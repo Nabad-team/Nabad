@@ -96,14 +96,15 @@ describe("Landing Page", () => {
     }
   });
 
-  test("has one slim Call 140 strip near the top (said once; the footer line has 140 too)", () => {
-    render(<HomePage />);
+  test("has exactly one emergency call action on the signed-out landing page", () => {
+    const { container } = render(<HomePage />);
 
     const bar = screen.getByRole("link", { name: "Emergency? Call 140 · Lebanese Red Cross, no sign-in needed" });
     expect(bar).toHaveAttribute("href", "tel:140");
     const main = document.querySelector("main");
     expect(main.querySelector("a")).toBe(bar);
-    expect(main.querySelectorAll('a[href="tel:140"]')).toHaveLength(1);
+    expect(container.querySelectorAll('a[href="tel:140"]')).toHaveLength(1);
+    expect(screen.getByRole("contentinfo")).not.toHaveTextContent("In an emergency, call 140");
   });
 
   test("shows a clearly labelled sample result instead of a drawing", () => {
