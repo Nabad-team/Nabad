@@ -1,6 +1,6 @@
 # DevOps measurement report
 
-Sprint 5. This report covers the four kinds of measurement from the DevOps lecture: process, service, usage and business success. Snapshot: **26 November 2026**. Every number names its source; anything that could not be measured says so and why.
+Sprint 5. This report covers the four kinds of measurement from the DevOps lecture: process, service, usage and business success. Snapshot: **26 November 2026**; the service and usage figures were refreshed from screenshots taken on **28 November 2026**, around 22:50 Beirut time (20:50 UTC), with the 24 November figures kept as history. Every number names its source; anything that could not be measured says so and why.
 
 ## Summary
 
@@ -11,9 +11,11 @@ In production, availability was **99.590% over 30 days**, above the 99% monthly 
 - 1 November: 2 h 58 min, cause not identified.
 - 23 November: 5 min, a failed readiness check that recovered on its own. Not related to a deploy.
 
-Sentry received no errors in 30 days.
+On 28 November the 30-day figure was unchanged at 99.590%, the last 24 hours were 100%, and the backend had been up for 5 days 5 hours since the 23 November incident.
 
-Usage is small, as expected for a course pilot without public users: 7 symptom checks and 3 new accounts in 30 days.
+Sentry received no errors in 30 days (checked on 24 and again on 28 November).
+
+Usage is small, as expected for a course pilot without public users: 23 symptom checks and 2 new accounts in the 30 days to 28 November, mostly team testing and demo preparation (on 24 November: 7 checks and 3 new accounts).
 
 On business goals:
 
@@ -27,12 +29,12 @@ On business goals:
 
 - **Process:** GitHub data (pull requests, workflow runs and jobs, deployment records, commit statuses) fetched with `gh` on 26 November 2026, computed by the scripts in [metrics/scripts](metrics/scripts). The full numbers are in [metrics/process-metrics.json](metrics/process-metrics.json) and the detailed method in [metrics/process.md](metrics/process.md). Snapshot time: 26 Nov 2026, 13:00 UTC.
 - **Service:**
-  - UptimeRobot numbers from Gerges's screenshots (cited as "screenshot, 24 Nov 2026").
+  - UptimeRobot numbers from Gerges's screenshots (cited as "screenshot, 24 Nov 2026" and "screenshot, 28 Nov 2026"; the 28 November ones were taken around 22:50 Beirut time, 20:50 UTC).
   - UptimeRobot's public status feed, saved as [evidence/uptime-2026-11-26.json](evidence/uptime-2026-11-26.json).
   - Render's event list for the production backend, copied by Gerges (cited as "Render Events, copied 26 Nov 2026").
-  - Sentry's Stats page (screenshot, 24 Nov 2026).
+  - Sentry's Stats page (screenshot, 24 Nov 2026; screenshot, 28 Nov 2026).
   - GitHub Actions run history.
-- **Usage:** the team dashboard (screenshot, 24 Nov 2026) and the code that produces it.
+- **Usage:** the team dashboard (screenshot, 24 Nov 2026; screenshot, 28 Nov 2026) and the code that produces it.
 - **Business success:** evidence already in the repository and in CI logs, each linked below.
 - **Times:** all times are UTC unless marked otherwise. The UptimeRobot account's time zone is UTC. Render shows Beirut time (UTC+2), converted here.
 - **Production access:** no production system was signed into or changed to make this report.
@@ -189,17 +191,24 @@ Production is https://nabad-psi.vercel.app. The backend is `nabad-backend-nhv5` 
 
 | Window | Availability | Incidents | Downtime | Source |
 | --- | ---: | ---: | ---: | --- |
-| Last 24 hours | 99.648% | 1 | 5 m 4 s | screenshot, 24 Nov 2026 |
-| Last 7 days | 99.950% | 1 | 5 m 4 s | screenshot, 24 Nov 2026 |
-| Last 30 days | **99.590%** | 2 | 3 h 2 m 56 s | screenshot, 24 Nov 2026 |
+| Last 24 hours, on 28 Nov | **100%** | 0 | 0 | screenshot, 28 Nov 2026 |
+| Last 7 days, on 28 Nov | 99.950% | 1 | 5 m 4 s | screenshot, 28 Nov 2026 |
+| Last 30 days, on 28 Nov | **99.590%** | 2 | 3 h 2 m 56 s | screenshot, 28 Nov 2026 |
+| Mean time between failures (30 days), on 28 Nov | 370.48 hours | | | screenshot, 28 Nov 2026 |
+| Up continuously, on 28 Nov | 5 d 5 h 14 m | | | screenshot, 28 Nov 2026 |
+| Last 24 hours, on 24 Nov | 99.648% | 1 | 5 m 4 s | screenshot, 24 Nov 2026 |
+| Last 7 days, on 24 Nov | 99.950% | 1 | 5 m 4 s | screenshot, 24 Nov 2026 |
+| Last 30 days, on 24 Nov | **99.590%** | 2 | 3 h 2 m 56 s | screenshot, 24 Nov 2026 |
 | Last 365 days | not available | | | the free plan does not show it |
 | Rolling 30 days, on 26 Nov | 99.577% | | | [public feed, 26 Nov 2026](evidence/uptime-2026-11-26.json) |
 | Rolling 90 days, on 26 Nov | 99.673% | | | [public feed, 26 Nov 2026](evidence/uptime-2026-11-26.json) |
-| Mean time between failures (365 days) | 432.98 hours | | | screenshot, 24 Nov 2026 |
+| Mean time between failures (365 days), on 24 Nov | 432.98 hours | | | screenshot, 24 Nov 2026 |
 
 - **Target:** 99% each calendar month ([uptime.md](uptime.md)), which allows about 7 h 12 min down in a 30-day month. The 30-day result is above the target.
 - **How:** UptimeRobot free plan. An HTTP(S) monitor, "Nabad backend", requests https://nabad-psi.vercel.app/api/health/ready every 5 minutes. That path goes through the Vercel proxy to the Render API, which answers `ready` only when its database connection works. So it measures the whole path a user depends on.
-- **Cross-check:** the two incidents below add up to the 30-day downtime: 10,672 s + 304 s = 10,976 s = 3 h 2 m 56 s.
+- **Cross-check:** the two incidents below add up to the 30-day downtime: 10,672 s + 304 s = 10,976 s = 3 h 2 m 56 s. On 28 November the 30-day window still included the 1 November incident, so the figure was the same.
+- **28 November snapshot:** no new incident since 23 November. Counting back 5 d 5 h 14 m from about 20:50 UTC gives about 15:36 UTC on 23 November, the end of that incident as UptimeRobot saw it. The snapshot was taken before the 2026-11-29 release (#291), which deployed at about 22:00 UTC.
+- **MTBF:** the 28 November screenshot shows it over 30 days and the 24 November one over 365 days, so the two figures are not comparable.
 
 ### Incidents
 
@@ -234,6 +243,7 @@ Production is https://nabad-psi.vercel.app. The backend is `nabad-backend-nhv5` 
 
 | Measurement | Environment | Result | Source and date |
 | --- | --- | --- | --- |
+| UptimeRobot readiness check, last 24 hours | Production, whole path | average 565 ms, minimum 346 ms, maximum 1,226 ms | screenshot, 28 Nov 2026 |
 | UptimeRobot readiness check, last 24 hours | Production, whole path | mostly about 400 to 700 ms; peak about 1,280 ms | screenshot, 24 Nov 2026 |
 | JMeter, 50 users | Local Docker | median 12 ms, p95 340 ms, 0% errors | [availability-response-time.md](availability-response-time.md#recorded-jmeter-baseline), 18 Oct 2026 |
 | JMeter, 200 users | Local Docker | median 12 ms, p95 98 ms, p99 4,021 ms, 0% errors | same, 18 Oct 2026 |
@@ -249,6 +259,7 @@ Production is https://nabad-psi.vercel.app. The backend is `nabad-backend-nhv5` 
 
 | Measurement | Result | Source and date |
 | --- | --- | --- |
+| Errors reported to Sentry, all projects, 30 days (29 Oct to 29 Nov, UTC) | **0** (accepted 0, filtered 0, rate limited 0, invalid 0); `javascript-nextjs` 0, `nabad-backend` 0 | Sentry Stats & Usage, screenshot, 28 Nov 2026 |
 | Errors reported to Sentry, all projects, last 30 days | **0** (accepted 0, filtered 0, rate limited 0, invalid 0) | Sentry Stats & Usage, screenshot, 24 Nov 2026 |
 
 Both projects have their DSN set:
@@ -281,6 +292,18 @@ So this means **no errors reported to Sentry in 30 days**, not that nothing went
 - **Update: fixed in [#277](https://github.com/Nabad-team/Nabad/pull/277), verified by run [45837859628](https://github.com/Nabad-team/Nabad/actions/runs/45837859628) on 26 Nov.** The cause was `mongodump --version | head -n 1`: `head` closed the pipe early and, under `pipefail`, the SIGPIPE failed the step. That run backed up, restored, encrypted, uploaded and re-checked `nabad-20261126T142012Z` (159,095 bytes encrypted). The counts in the table above are from before the fix.
 
 ## 3. Usage
+
+| Measurement, last 30 days (30 Oct to 28 Nov 2026, UTC days) | Result |
+| --- | ---: |
+| Symptom checks started | **23** |
+| Assessments completed (including follow-up rounds) | 58 |
+| Follow-up rounds | 35 |
+| New accounts | 2 |
+| Busiest day for checks | 28 Nov (7) |
+
+**Source:** the production team dashboard, screenshot, 28 Nov 2026. The numbers add up: 23 initial assessments plus 35 follow-up rounds make 58 assessments. **Most of the recent activity is team testing and demo preparation, not public users.**
+
+History, the earlier snapshot:
 
 | Measurement, last 30 days (25 Oct to 23 Nov 2026, UTC days) | Result |
 | --- | ---: |
@@ -339,10 +362,10 @@ Nabad's goals are to give a safe, understandable triage result, be usable and ac
 
 ## Limitations
 
-- **Small numbers.** About 9 weeks, 251 PRs, 11 judged releases, 7 symptom checks. A single unusual day moves the medians a lot.
+- **Small numbers.** About 9 weeks, 251 PRs, 11 judged releases, 23 symptom checks in 30 days (28 Nov), mostly from the team. A single unusual day moves the medians a lot.
 - **Two release models.** Until 9 November every merge deployed production; since then, release PRs do. Deployment frequency and lead time are not comparable across that line.
 - **Sprint 5 is not over.** Its numbers cover 18 to 26 November.
-- **Screenshots are not exports.** The UptimeRobot, Sentry and dashboard numbers were read from screenshots taken by Gerges on 24 November. Only the UptimeRobot public feed was captured as a file.
+- **Screenshots are not exports.** The UptimeRobot, Sentry and dashboard numbers were read from screenshots taken by Gerges on 24 and 28 November. Only the UptimeRobot public feed was captured as a file.
 - **One check, every 5 minutes.** An outage shorter than 5 minutes can be missed, and each failed check counts as up to 5 minutes. A failure in the AI provider or email is not downtime.
 - **The 1 November cause is unknown.** Render's events show the instance was never reported unhealthy, but logs from that window were not available.
 - **Sentry sees server errors only on the backend**, and nothing about slow requests.
@@ -362,6 +385,6 @@ Nabad's goals are to give a safe, understandable triage result, be usable and ac
 ## Slide version
 
 - **Process:** 12 production releases since 9 November (4.7 a week), and 0 of 11 judged releases caused a failure.
-- **Service:** 99.59% availability over 30 days, against a 99% target.
-- **Usage:** 7 symptom checks and 3 new accounts in 30 days, from a course pilot with no public users.
+- **Service:** 99.59% availability over 30 days (24 and 28 Nov), against a 99% target; 0 Sentry errors in 30 days.
+- **Usage:** 23 symptom checks and 2 new accounts in the 30 days to 28 November, mostly team testing and demo preparation; a course pilot with no public users.
 - **Business success:** 109 of 109 clinical safety cases triaged safely, 0 under-triaged.
