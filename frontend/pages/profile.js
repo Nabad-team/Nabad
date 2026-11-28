@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import ProfileHeader from "../components/ProfileHeader";
 import ProfilePicture from "../components/ProfilePicture";
 import GettingStartedSetting from "../components/GettingStartedSetting";
@@ -101,6 +101,10 @@ export default function ProfilePage() {
   const [dependentErrors, setDependentErrors] = useState({});
   const [dependentError, setDependentError] = useState("");
   const [dependentMessage, setDependentMessage] = useState("");
+  // True while "Save dependent" is waiting for the server. The ref blocks a second click that arrives before
+  // React has re-rendered the disabled button, so pressing Save several times adds the dependent only once.
+  const [savingDependent, setSavingDependent] = useState(false);
+  const savingDependentRef = useRef(false);
   const reachedLimit = linkedProfiles.length >= MAX_LINKED_PROFILES;
 
   // The dependent waiting for "Remove" to be confirmed, or null when no dialog is open.
@@ -180,11 +184,16 @@ export default function ProfilePage() {
 
   async function handleAddDependent(e) {
     e.preventDefault();
+    if (savingDependentRef.current) {
+      return;
+    }
     const newErrors = validateDependent(dependentForm);
     setDependentErrors(newErrors);
     if (Object.keys(newErrors).length > 0) {
       return;
     }
+    savingDependentRef.current = true;
+    setSavingDependent(true);
     setDependentError("");
     try {
       await addLinkedProfile({ ...dependentForm, fullName: dependentForm.fullName.trim() });
@@ -194,6 +203,9 @@ export default function ProfilePage() {
     } catch (err) {
       // The API explains what went wrong, e.g. "You can link up to 30 dependents".
       setDependentError(err.message);
+    } finally {
+      savingDependentRef.current = false;
+      setSavingDependent(false);
     }
   }
 
@@ -423,7 +435,9 @@ export default function ProfilePage() {
 
             {dependentError && <Alert tone="danger" as="p" role="alert">{dependentError}</Alert>}
             <div className="form-actions">
-              <Button type="submit">Save dependent</Button>
+              <Button type="submit" disabled={savingDependent}>
+                {savingDependent ? "Saving..." : "Save dependent"}
+              </Button>
               <Button variant="secondary" onClick={() => setIsAddingDependent(false)}>Cancel</Button>
             </div>
           </form>

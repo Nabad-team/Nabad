@@ -27,6 +27,8 @@ let self;
 let linked;
 let nextId;
 let failLoading;
+// Set by holdNextAdd(): a promise the next addLinkedProfile() waits for.
+let heldAdd = null;
 export let accountDeleted;
 // How many times the profile was loaded, so tests can check it was not loaded at all.
 export let profileLoads;
@@ -38,6 +40,7 @@ export function resetFakeProfiles(selfFields = {}) {
   linked = [];
   nextId = 1;
   failLoading = false;
+  heldAdd = null;
   accountDeleted = false;
   profileLoads = 0;
 }
@@ -73,8 +76,21 @@ export async function listLinkedProfiles() {
   return linked.map((profile) => ({ ...profile }));
 }
 
+// Makes the next addLinkedProfile() wait until the returned function is called, like a slow server,
+// so tests can click "Save dependent" again while the first save is still running.
+export function holdNextAdd() {
+  let release;
+  heldAdd = new Promise((resolve) => { release = resolve; });
+  return () => release();
+}
+
 export async function addLinkedProfile(data) {
   checkSignedIn();
+  if (heldAdd) {
+    const wait = heldAdd;
+    heldAdd = null;
+    await wait;
+  }
   if (!RELATIONSHIPS.includes(data.relationship)) {
     throw new Error("Relationship must be child, parent, spouse, or other.");
   }
