@@ -1,5 +1,5 @@
 // Automated tests for the "My health" page.
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import MyHealthPage from "../pages/my-health";
 import { ActiveProfileProvider } from "../context/ActiveProfileContext";
@@ -176,6 +176,56 @@ describe("My health page", () => {
     await user.click(screen.getByRole("button", { name: "Remove Chronic migraine" }));
     expect(await summary()).toHaveTextContent("Long-term conditions: none recorded");
     expect(fake.fakeFacts("self")).toEqual([]);
+  });
+
+  test("a tick shows at once, and other boxes can be ticked while it saves", async () => {
+    const user = userEvent.setup({ delay: null });
+    renderPage();
+    const conditions = await region("Long-term conditions");
+    const release = fake.holdNextWrite();
+    await user.click(within(conditions).getByRole("checkbox", { name: "Diabetes" }));
+    // The server hasn't answered yet, but the box is already ticked and the others still work.
+    expect(within(conditions).getByRole("checkbox", { name: "Diabetes" })).toBeChecked();
+    expect(within(conditions).getByRole("checkbox", { name: "Asthma" })).toBeEnabled();
+    await user.click(within(conditions).getByRole("checkbox", { name: "Asthma" }));
+    release();
+    expect(await within(conditions).findByRole("checkbox", { name: "Asthma", checked: true })).toBeInTheDocument();
+    // Asthma was not held, so it reached the server first.
+    await waitFor(async () => expect(await summary()).toHaveTextContent("Long-term conditions: asthma; diabetes"));
+    expect(within(conditions).getByRole("checkbox", { name: "Diabetes" })).toBeChecked();
+  });
+
+  test("a saved change shows without waiting for the page to reload, and Save says Saving... meanwhile", async () => {
+    const user = userEvent.setup({ delay: null });
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Add an allergy" }));
+    await user.click(screen.getByRole("radio", { name: "Food" }));
+    await user.type(screen.getByLabelText("Allergic to"), "Peanuts");
+
+    const releaseWrite = fake.holdNextWrite();
+    await user.click(screen.getByRole("button", { name: "Save allergy" }));
+    expect(screen.getByRole("button", { name: "Saving..." })).toBeDisabled();
+
+    // The reload after saving is slow: the new allergy is on the page anyway.
+    const releaseLoads = fake.holdHealthLoads();
+    releaseWrite();
+    expect(await row("Allergies", "Peanuts")).toHaveTextContent("Food");
+    expect(await summary()).toHaveTextContent("Allergies: none recorded");
+    releaseLoads();
+    await waitFor(async () => expect(await summary()).toHaveTextContent("Allergies: Peanuts (food)"));
+  });
+
+  test("a failed tick goes back and says why", async () => {
+    const user = userEvent.setup({ delay: null });
+    fake.seedFact("self", "condition", { code: "asthma" });
+    renderPage();
+    const conditions = await region("Long-term conditions");
+    await within(conditions).findByRole("checkbox", { name: "Asthma", checked: true });
+    // Another tab removed it already, so the server can't find it.
+    fake.fakeFacts("self").length = 0;
+    await user.click(within(conditions).getByRole("checkbox", { name: "Asthma" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Health information not found.");
+    expect(within(conditions).getByRole("checkbox", { name: "Asthma" })).toBeChecked();
   });
 
   test("allergies: what to, the kind and an optional reaction, then change and remove", async () => {
