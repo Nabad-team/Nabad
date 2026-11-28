@@ -102,6 +102,10 @@ router.post("/linked", asyncRoute(async (req, res) => {
   if (!validName(fullName)) return res.status(400).json({ error: "Full name is required (up to 100 characters)." });
   if (!validDateString(dateOfBirth)) return res.status(400).json({ error: "Enter a valid date of birth that is not in the future." });
   if (!RELATIONSHIPS.includes(relationship)) return res.status(400).json({ error: "Relationship must be child, parent, spouse, or other." });
+  // Saving the same person again (e.g. "Save" pressed several times, or a retried request) returns the profile
+  // that already exists instead of creating a copy.
+  const existing = await LinkedProfile.findOne({ owner: req.userId, fullName: fullName.trim(), dateOfBirth: new Date(dateOfBirth), relationship });
+  if (existing) return res.status(200).json({ profile: linkedView(existing) });
   if (await LinkedProfile.countDocuments({ owner: req.userId }) >= MAX_LINKED_PROFILES) {
     return res.status(400).json({ error: `You can link up to ${MAX_LINKED_PROFILES} dependents.` });
   }

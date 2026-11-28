@@ -152,6 +152,20 @@ test("deleting a linked profile removes only its appointments", async () => {
   assert.ok(await ReportConversation.findById(selfChat._id));
 });
 
+test("saving the same dependent again returns the existing profile instead of a copy", async () => {
+  const cookie = token(await user());
+  const first = await addDependent(cookie, { fullName: "Sami" });
+  assert.equal(first.status, 201);
+  const again = await addDependent(cookie, { fullName: " Sami " });
+  assert.equal(again.status, 200);
+  assert.equal(again.body.profile.id, first.body.profile.id);
+  assert.equal(await LinkedProfile.countDocuments(), 1);
+  // A different person (another name, birth date or relationship) is still added.
+  assert.equal((await addDependent(cookie, { fullName: "Sami", dateOfBirth: "2016-06-01" })).status, 201);
+  assert.equal((await addDependent(cookie, { fullName: "Sami", relationship: "other" })).status, 201);
+  assert.equal(await LinkedProfile.countDocuments(), 3);
+});
+
 test("rejects invalid linked profiles and more than 30", async () => {
   const cookie = token(await user());
   for (const fields of [{ fullName: "" }, { dateOfBirth: "" }, { dateOfBirth: "2999-01-01" }, { relationship: "self" }, { relationship: "friend" }]) {

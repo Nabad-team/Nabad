@@ -259,6 +259,26 @@ describe("Profile Page", () => {
       expect((await listLinkedProfiles())[0].fullName).toBe("Sami Haddad");
     });
 
+    test("pressing Save several times adds the dependent only once", async () => {
+      const user = await openAddDependentForm();
+      await user.type(screen.getByLabelText("Full name"), "Sami Haddad");
+      await user.type(screen.getByLabelText("Date of birth"), "2015-03-10");
+      await user.selectOptions(screen.getByLabelText("Relationship"), "child");
+
+      // The server is slow: the first save is still running while the user keeps pressing Save.
+      const release = fakeProfileApi.holdNextAdd();
+      const saveButton = screen.getByRole("button", { name: "Save dependent" });
+      await user.click(saveButton);
+      expect(saveButton).toBeDisabled();
+      expect(saveButton).toHaveTextContent("Saving...");
+      await user.click(saveButton);
+      await user.click(saveButton);
+
+      release();
+      expect(await screen.findByText("Dependent added.")).toBeInTheDocument();
+      expect(await listLinkedProfiles()).toHaveLength(1);
+    });
+
     test("shows errors when the form is empty", async () => {
       const user = await openAddDependentForm();
 
