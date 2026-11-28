@@ -3975,6 +3975,16 @@ select.input {
   display: block;
 }
 
+/* My health: a form that opens in place (Add, Change, Add an allergy) fades in instead of jumping in. */
+.health-enter { animation: health-enter var(--duration-enter) var(--ease-out) both; }
+@keyframes health-enter { from { opacity: 0; transform: translateY(-0.25rem); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .health-enter { animation: none; }
+}
+
+/* A condition tick that is still saving: shown at once, slightly faded until the server confirms it. */
+.health-checklist input[aria-busy="true"] { opacity: 0.6; }
+
 .health-item__text {
   display: flex;
   flex-direction: column;

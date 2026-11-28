@@ -56,6 +56,7 @@ function problemWith(category, raw) {
 //   input: "radio" or "select" (with options), or "number" (with unit, step).
 function SingleFact({ category, label, fact, input, options, unit, step, hint, busy, onSave, onRemove }) {
   const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [raw, setRaw] = useState("");
   const [problem, setProblem] = useState("");
   const fieldId = `${category}-value`;
@@ -71,17 +72,20 @@ function SingleFact({ category, label, fact, input, options, unit, step, hint, b
       document.getElementById(input === "radio" ? `${category}-${options[0][0]}` : fieldId)?.focus();
       return;
     }
+    setSaving(true);
     try {
       await onSave(input === "number" ? Number(raw) : raw);
       setEditing(false);
     } catch (err) {
       setProblem(err.message);
+    } finally {
+      setSaving(false);
     }
   }
 
   if (editing) {
     return (
-      <li className="health-item health-item--editing">
+      <li className="health-item health-item--editing health-enter">
         <form onSubmit={submit} noValidate className="form">
           {input === "radio" && (
             <fieldset className="choice-group" aria-describedby={problem ? `${fieldId}-error` : undefined}>
@@ -108,7 +112,7 @@ function SingleFact({ category, label, fact, input, options, unit, step, hint, b
             />
           )}
           <div className="form-actions">
-            <Button type="submit" disabled={busy}>Save</Button>
+            <Button type="submit" disabled={busy || saving}>{saving ? "Saving..." : "Save"}</Button>
             <Button variant="secondary" onClick={() => setEditing(false)}>Cancel</Button>
           </div>
         </form>
@@ -172,21 +176,24 @@ function Suggestions({ suggestions, busy, onConfirm, onDismiss }) {
 function OtherConditionForm({ id, initial = "", busy, onSave, onCancel }) {
   const [text, setText] = useState(initial);
   const [problem, setProblem] = useState("");
+  const [saving, setSaving] = useState(false);
   async function submit(e) {
     e.preventDefault();
     if (!text.trim()) { setProblem("Enter the condition's name."); document.getElementById(id)?.focus(); return; }
+    setSaving(true);
     try {
       await onSave(text.trim());
     } catch (err) {
       setProblem(err.message);
+      setSaving(false);
     }
   }
   return (
-    <form onSubmit={submit} noValidate className="form">
+    <form onSubmit={submit} noValidate className="form health-enter">
       <Input id={id} label="Condition" hint="In your own words, for example migraine." maxLength={LIMITS.text}
         value={text} onChange={(e) => setText(e.target.value)} error={problem} autoFocus />
       <div className="form-actions">
-        <Button type="submit" disabled={busy}>Save condition</Button>
+        <Button type="submit" disabled={busy || saving}>{saving ? "Saving..." : "Save condition"}</Button>
         <Button variant="secondary" onClick={onCancel}>Cancel</Button>
       </div>
     </form>
@@ -197,8 +204,21 @@ function OtherConditionForm({ id, initial = "", busy, onSave, onCancel }) {
 function Conditions({ facts, who, busy, change, changeOrThrow, profileId }) {
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState(null);
+  // Ticks that are still saving: { code: true (adding) | false (removing) }. The box shows the new state at once,
+  // and only that box waits, so the other boxes can still be ticked.
+  const [pending, setPending] = useState({});
   const listed = (code) => facts.find((fact) => fact.value.code === code);
   const others = facts.filter((fact) => fact.value.code === "other");
+
+  function toggle(code) {
+    if (code in pending) return;
+    const fact = listed(code);
+    setPending((current) => ({ ...current, [code]: !fact }));
+    const saved = fact
+      ? change(() => removeHealthFact(profileId, fact.id), withoutFact(fact.id), { holdPage: false })
+      : change(() => addHealthFact(profileId, "condition", { code }), withFact, { holdPage: false });
+    saved.finally(() => setPending(({ [code]: _done, ...rest }) => rest));
+  }
 
   return (
     <Card aria-labelledby="conditions-heading">
@@ -211,9 +231,9 @@ function Conditions({ facts, who, busy, change, changeOrThrow, profileId }) {
             <div key={code} className="health-checklist__item">
               <label className="check">
                 <input
-                  type="checkbox" checked={Boolean(fact)} disabled={busy}
+                  type="checkbox" checked={code in pending ? pending[code] : Boolean(fact)} aria-busy={code in pending}
                   aria-describedby={fact ? `condition-${code}-source` : undefined}
-                  onChange={() => change(() => (fact ? removeHealthFact(profileId, fact.id) : addHealthFact(profileId, "condition", { code })))}
+                  onChange={() => toggle(code)}
                 />
                 {label}
               </label>
@@ -230,7 +250,7 @@ function Conditions({ facts, who, busy, change, changeOrThrow, profileId }) {
             <li key={fact.id} className="health-item health-item--editing">
               <OtherConditionForm
                 id={`condition-${fact.id}`} initial={fact.value.text} busy={busy}
-                onSave={(text) => changeOrThrow(() => updateHealthFact(profileId, fact.id, { code: "other", text })).then(() => setEditingId(null))}
+                onSave={(text) => changeOrThrow(() => updateHealthFact(profileId, fact.id, { code: "other", text }), withFact).then(() => setEditingId(null))}
                 onCancel={() => setEditingId(null)}
               />
             </li>
@@ -239,7 +259,7 @@ function Conditions({ facts, who, busy, change, changeOrThrow, profileId }) {
               <ItemText value={fact.value.text} source={sourceText(fact)} />
               <div className="button-row">
                 <Button variant="secondary" size="small" onClick={() => setEditingId(fact.id)} aria-label={`Change ${fact.value.text}`}>Change</Button>
-                <Button variant="secondary" size="small" disabled={busy} onClick={() => change(() => removeHealthFact(profileId, fact.id))} aria-label={`Remove ${fact.value.text}`}>Remove</Button>
+                <Button variant="secondary" size="small" disabled={busy} onClick={() => change(() => removeHealthFact(profileId, fact.id), withoutFact(fact.id))} aria-label={`Remove ${fact.value.text}`}>Remove</Button>
               </div>
             </li>
           )))}
@@ -248,7 +268,7 @@ function Conditions({ facts, who, busy, change, changeOrThrow, profileId }) {
       {adding ? (
         <OtherConditionForm
           id="condition-new" busy={busy}
-          onSave={(text) => changeOrThrow(() => addHealthFact(profileId, "condition", { code: "other", text })).then(() => setAdding(false))}
+          onSave={(text) => changeOrThrow(() => addHealthFact(profileId, "condition", { code: "other", text }), withFact).then(() => setAdding(false))}
           onCancel={() => setAdding(false)}
         />
       ) : (
@@ -265,6 +285,7 @@ function AllergyForm({ initial, who, busy, onSave, onCancel }) {
   const [reaction, setReaction] = useState(initial?.reaction || "");
   const [problems, setProblems] = useState({});
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
   async function submit(e) {
     e.preventDefault();
@@ -274,15 +295,17 @@ function AllergyForm({ initial, who, busy, onSave, onCancel }) {
     setProblems(found); setError("");
     if (found.type) { document.getElementById("allergy-type-medication")?.focus(); return; }
     if (found.name) { document.getElementById("allergy-name")?.focus(); return; }
+    setSaving(true);
     try {
       await onSave({ type, name: name.trim(), reaction: reaction.trim() });
     } catch (err) {
       setError(err.message);
+      setSaving(false);
     }
   }
 
   return (
-    <form onSubmit={submit} noValidate className="form">
+    <form onSubmit={submit} noValidate className="form health-enter">
       <fieldset className="choice-group" aria-describedby={problems.type ? "allergy-type-error" : undefined}>
         <legend>What kind of allergy?</legend>
         {ALLERGY_TYPE_OPTIONS.map(([value, text]) => (
@@ -299,7 +322,7 @@ function AllergyForm({ initial, who, busy, onSave, onCancel }) {
         maxLength={LIMITS.reaction} value={reaction} onChange={(e) => setReaction(e.target.value)} />
       {error && <Alert tone="danger" as="p" role="alert">{error}</Alert>}
       <div className="form-actions">
-        <Button type="submit" disabled={busy}>Save allergy</Button>
+        <Button type="submit" disabled={busy || saving}>{saving ? "Saving..." : "Save allergy"}</Button>
         <Button variant="secondary" onClick={onCancel}>Cancel</Button>
       </div>
     </form>
@@ -320,7 +343,7 @@ function Allergies({ facts, who, busy, change, changeOrThrow, profileId }) {
             <li key={fact.id} className="health-item health-item--editing">
               <AllergyForm
                 initial={fact.value} who={who} busy={busy}
-                onSave={(value) => changeOrThrow(() => updateHealthFact(profileId, fact.id, value)).then(() => setEditingId(null))}
+                onSave={(value) => changeOrThrow(() => updateHealthFact(profileId, fact.id, value), withFact).then(() => setEditingId(null))}
                 onCancel={() => setEditingId(null)}
               />
             </li>
@@ -333,7 +356,7 @@ function Allergies({ facts, who, busy, change, changeOrThrow, profileId }) {
               />
               <div className="button-row">
                 <Button variant="secondary" size="small" onClick={() => { setAdding(false); setEditingId(fact.id); }} aria-label={`Change ${fact.value.name}`}>Change</Button>
-                <Button variant="secondary" size="small" disabled={busy} onClick={() => change(() => removeHealthFact(profileId, fact.id))} aria-label={`Remove ${fact.value.name}`}>Remove</Button>
+                <Button variant="secondary" size="small" disabled={busy} onClick={() => change(() => removeHealthFact(profileId, fact.id), withoutFact(fact.id))} aria-label={`Remove ${fact.value.name}`}>Remove</Button>
               </div>
             </li>
           )))}
@@ -342,12 +365,29 @@ function Allergies({ facts, who, busy, change, changeOrThrow, profileId }) {
       {adding ? (
         <AllergyForm
           who={who} busy={busy}
-          onSave={(value) => changeOrThrow(() => addHealthFact(profileId, "allergy", value)).then(() => setAdding(false))}
+          onSave={(value) => changeOrThrow(() => addHealthFact(profileId, "allergy", value), withFact).then(() => setAdding(false))}
           onCancel={() => setAdding(false)}
         />
       ) : facts.length > 0 && addButton}
     </Card>
   );
+}
+
+// Put a saved fact into the page's copy of the profile (replacing the old version), or take one out, so a change
+// shows as soon as the server has saved it, without waiting for the whole profile to load again.
+function withFact(profile, fact) {
+  if (!fact) return profile;
+  const known = profile.facts.some((item) => item.id === fact.id);
+  return { ...profile, facts: known ? profile.facts.map((item) => (item.id === fact.id ? fact : item)) : [...profile.facts, fact] };
+}
+const withoutFact = (factId) => (profile) => ({ ...profile, facts: profile.facts.filter((item) => item.id !== factId) });
+const withoutSuggestion = (suggestionId) => (profile) =>
+  ({ ...profile, suggestions: profile.suggestions.filter((item) => item.id !== suggestionId) });
+// A confirmed suggestion takes its own place; for a basic (sex, height...) it also replaces the old value, as on the server.
+function withConfirmed(profile, suggestionId, fact) {
+  const listed = fact.category === "condition" || fact.category === "allergy";
+  const facts = listed ? profile.facts : profile.facts.filter((item) => item.category !== fact.category);
+  return withFact({ ...withoutSuggestion(suggestionId)(profile), facts }, fact);
 }
 
 // "500 mg · twice a day"
@@ -367,15 +407,20 @@ export default function MyHealthPage() {
   // The profile the latest load was for, so a slow answer for a previous profile is never shown.
   const profileRef = useRef(profileId);
   profileRef.current = profileId;
+  // Counts loads, so only the newest one is shown: an older load can finish after a later change was saved.
+  const loadCount = useRef(0);
 
-  async function load() {
+  // quiet: a refresh after a change. The page is already up to date, so a failed refresh shows nothing.
+  async function load({ quiet = false } = {}) {
     const requested = profileRef.current;
-    setLoadError("");
+    const thisLoad = ++loadCount.current;
+    const current = () => profileRef.current === requested && loadCount.current === thisLoad;
+    if (!quiet) setLoadError("");
     try {
       const data = await getHealthProfile(requested, todayString());
-      if (profileRef.current === requested) setProfile(data);
+      if (current()) setProfile(data);
     } catch {
-      if (profileRef.current === requested) setLoadError("We couldn't load this health information. Please check your connection and try again.");
+      if (current() && !quiet) setLoadError("We couldn't load this health information. Please check your connection and try again.");
     }
   }
   useEffect(() => {
@@ -384,40 +429,44 @@ export default function MyHealthPage() {
     load();
   }, [profileId]);
 
-  // Runs a change, then reloads, so the page and the summary always agree with what is saved.
-  async function change(action) {
-    setBusy(true); setError("");
+  // Saves a change and shows it at once (update puts the server's answer into the page), then reloads in the
+  // background so the summary and the count of basics catch up with what is saved.
+  //   holdPage: false for checkboxes, which only hold their own box (see Conditions), not every button.
+  async function save(action, update, { holdPage = true } = {}) {
+    const requested = profileRef.current;
+    if (holdPage) setBusy(true);
+    setError("");
     try {
-      await action();
-      await load();
+      const result = await action();
+      if (profileRef.current !== requested) return;
+      if (update) setProfile((current) => (current ? update(current, result) : current));
+      load({ quiet: true });
+    } finally {
+      if (holdPage) setBusy(false);
+    }
+  }
+  // Shows any error at the top of the page.
+  async function change(action, update, options) {
+    try {
+      await save(action, update, options);
     } catch (err) {
       setError(err.message || "That didn't work. Please try again.");
-    } finally {
-      setBusy(false);
     }
   }
   // For forms that show the error next to their own fields.
-  async function changeOrThrow(action) {
-    setBusy(true); setError("");
-    try {
-      await action();
-      await load();
-    } finally {
-      setBusy(false);
-    }
-  }
+  const changeOrThrow = save;
 
   const fact = (category) => profile?.facts.find((item) => item.category === category);
   const facts = (category) => (profile ? profile.facts.filter((item) => item.category === category) : []);
   // Adds the fact, or changes the one already there.
   const saveSingle = (category) => (value) => {
     const current = fact(category);
-    return changeOrThrow(() => (current ? updateHealthFact(profileId, current.id, value) : addHealthFact(profileId, category, value)));
+    return changeOrThrow(() => (current ? updateHealthFact(profileId, current.id, value) : addHealthFact(profileId, category, value)), withFact);
   };
   const single = (category, props) => (
     <SingleFact
       category={category} label={CATEGORY_LABELS[category]} fact={fact(category)} busy={busy}
-      onSave={saveSingle(category)} onRemove={() => change(() => removeHealthFact(profileId, fact(category).id))}
+      onSave={saveSingle(category)} onRemove={() => change(() => removeHealthFact(profileId, fact(category).id), withoutFact(fact(category).id))}
       {...props}
     />
   );
@@ -438,7 +487,7 @@ export default function MyHealthPage() {
       {loadError && (
         <div className="stack">
           <Alert tone="danger" as="p" role="alert">{loadError}</Alert>
-          <div><Button variant="secondary" onClick={load}>Try again</Button></div>
+          <div><Button variant="secondary" onClick={() => load()}>Try again</Button></div>
         </div>
       )}
       {!loadError && !profilesError && !profile && <HealthSkeleton label="Loading health information..." />}
@@ -450,8 +499,8 @@ export default function MyHealthPage() {
 
           <Suggestions
             suggestions={profile.suggestions} busy={busy}
-            onConfirm={(item) => change(() => confirmSuggestion(profileId, item.id))}
-            onDismiss={(item) => change(() => dismissSuggestion(profileId, item.id))}
+            onConfirm={(item) => change(() => confirmSuggestion(profileId, item.id), (current, confirmed) => withConfirmed(current, item.id, confirmed))}
+            onDismiss={(item) => change(() => dismissSuggestion(profileId, item.id), withoutSuggestion(item.id))}
           />
 
           <Card aria-labelledby="basics-heading">
