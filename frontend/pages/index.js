@@ -78,6 +78,7 @@ export default function HomePage() {
   return (
     <PageLayout
       width="wide"
+      showFooterEmergencyCall={false}
       header={
         <SiteHeader width="wide">
           <a href="/providers" className="site-nav__link">Find care</a>
@@ -86,8 +87,7 @@ export default function HomePage() {
         </SiteHeader>
       }
     >
-      {/* A slim, always-visible way to call for help (the footer line has 140 too). Said once: who answers and that
-          no account is needed are part of the same strip. */}
+      {/* Keep one prominent emergency call action on the signed-out landing page. */}
       <a href="tel:140" className="emergency-bar">
         <HeldIcon name="phone" size="1.25rem" className="emergency-bar__icon" />
         <span><strong>Emergency?</strong> Call <span className="num">140</span><span className="emergency-bar__more"> · Lebanese Red Cross, no sign-in needed</span></span>
