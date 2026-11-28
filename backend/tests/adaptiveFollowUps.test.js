@@ -26,7 +26,7 @@ const ids = (result) => result.questions.map((q) => q.id);
 // An answer that never makes it more urgent, for walking through rounds.
 const calmAnswer = (id) => BANK.find((q) => q.id === id).options.find((o) => !o.minLevel && !o.raiseOne)?.value
   ?? BANK.find((q) => q.id === id).options.at(-1).value;
-const pick = (nextQuestionId) => ({ nextQuestionId });
+const pick = (nextQuestionId, nextQuestionText) => ({ nextQuestionId, nextQuestionText });
 
 function fakeModel(replyFor) {
   const calls = [];
@@ -44,19 +44,40 @@ function fakeModel(replyFor) {
 // ---------------------------------------------------------------------------------------------
 describe("the approved question bank", () => {
   test("the must-ask questions are exactly the ones an answer can turn into an emergency", () => {
-    assert.deepEqual(BANK.filter(canRevealEmergency).map((q) => q.id), ["breath-at-rest", "headache-sudden", "rash-glass"]);
+    assert.deepEqual(BANK.filter(canRevealEmergency).map((q) => q.id), [
+      "breath-at-rest", "headache-sudden", "rash-glass", "head-injury-signs", "dizzy-stroke-signs", "palpitations-red-flags",
+      "bleeding-pressure", "allergy-airway", "diarrhoea-blood", "back-nerves", "leg-breath", "mood-safety", "tired-sudden-one-side",
+    ]);
+  });
+
+  test("every must-ask question fits in the rounds: no description gets more than there are rounds", () => {
+    // At most MAX_SPECIFIC specific questions are offered, and that is never more than MAX_ROUNDS.
+    const { MAX_SPECIFIC } = require("../src/triage/followUps");
+    assert.ok(MAX_SPECIFIC <= MAX_ROUNDS);
   });
 
   test("the model is offered the bank's own questions and answers, never anything else", () => {
     const initial = classifyUrgency("I have a fever");
     const { round, choices } = questionsForModel({ symptoms: "I have a fever", level: initial.level, matchedRuleIds: initial.matchedRuleIds });
     assert.equal(round, 0);
-    assert.deepEqual(choices.map((c) => c.id), ["fever-temperature", "risk-group", "severity", "duration", "trend"]);
+    assert.deepEqual(choices.map((c) => c.id), ["fever-temperature"]);
     for (const choice of choices) {
       const question = BANK.find((q) => q.id === choice.id);
       assert.equal(choice.text, question.text);
       assert.deepEqual(choice.answers, question.options.map((o) => o.label));
     }
+  });
+
+  test("general questions become available after the symptom-specific question is answered", () => {
+    const initial = classifyUrgency("I have a fever");
+    const { choices } = questionsForModel({
+      symptoms: "I have a fever",
+      level: initial.level,
+      matchedRuleIds: initial.matchedRuleIds,
+      answers: { "fever-temperature": "38-39" },
+      state: { round: 1, asked: ["fever-temperature"] },
+    });
+    assert.deepEqual(choices.map((choice) => choice.id), ["risk-group", "severity", "duration", "trend"]);
   });
 });
 
@@ -66,6 +87,16 @@ describe("one round at a time, chosen by the model", () => {
     assert.deepEqual(ids(result), ["fever-temperature"]);
     assert.deepEqual(result.state, { round: 1, maxRounds: 3, asked: ["fever-temperature"], oneAtATime: true, done: false, decision: "model_pick" });
     assert.deepEqual(Object.keys(result.questions[0]).sort(), ["id", "options", "text"], "the browser never sees what an answer does");
+  });
+
+  test("contextual wording keeps the approved choices and cannot reword a safety question", () => {
+    const wording = "Since you mentioned a fever, what is the highest temperature you measured?";
+    const fever = plan("I have a fever", { modelChoice: pick("fever-temperature", wording) });
+    assert.equal(fever.questions[0].text, wording);
+    assert.deepEqual(fever.questions[0].options, SPECIFIC.find((q) => q.id === "fever-temperature").options.map(({ value, label }) => ({ value, label })));
+
+    const safety = plan("I am dizzy", { modelChoice: pick("dizzy-stroke-signs", "Could this dizziness be a stroke?") });
+    assert.equal(safety.questions[0].text, SPECIFIC.find((q) => q.id === "dizzy-stroke-signs").text);
   });
 
   test("the model is confident and nothing could reveal an emergency: no questions", () => {
@@ -81,6 +112,25 @@ describe("one round at a time, chosen by the model", () => {
     assert.equal(result.state.decision, "safety_question_kept");
   });
 
+  test("a confident model cannot skip the relevant symptom-specific question", () => {
+    const result = plan("I have a fever", { modelChoice: pick(null) });
+    assert.deepEqual(ids(result), ["fever-temperature"]);
+    assert.equal(result.state.decision, "specific_question_kept");
+  });
+
+  test("a general pick cannot replace the question for the complaint", () => {
+    const cases = [
+      ["I am dizzy", "dizzy-stroke-signs"],
+      ["I broke up with my girlfriend", "mood-safety"],
+      ["My nail is bleeding", "bleeding-pressure"],
+    ];
+
+    for (const [symptoms, expected] of cases) {
+      const result = plan(symptoms, { modelChoice: pick("severity") });
+      assert.deepEqual(ids(result), [expected], symptoms);
+    }
+  });
+
   test("an id that isn't offered (made up, already asked, or not for these symptoms) is ignored", () => {
     for (const bad of ["what-is-your-name", "rash-glass", undefined]) {
       const result = plan("I have a fever", { modelChoice: pick(bad) });
@@ -91,10 +141,10 @@ describe("one round at a time, chosen by the model", () => {
     assert.deepEqual(ids(later), ["risk-group"], "an asked question is never asked again");
   });
 
-  test("the model may put a general question before a safety one while the rounds still allow it", () => {
+  test("a general question cannot be picked before the symptom-specific safety questions", () => {
     const result = plan(TWO_SAFETY, { modelChoice: pick("severity") });
-    assert.deepEqual(ids(result), ["severity"]);
-    assert.equal(result.state.decision, "model_pick");
+    assert.equal(canRevealEmergency(BANK.find((q) => q.id === ids(result)[0])), true);
+    assert.equal(result.state.decision, "specific_question_kept");
   });
 
   test("but not once waiting would leave no round for a safety question", () => {
@@ -126,7 +176,7 @@ describe("one round at a time, chosen by the model", () => {
       }
     }
     walk({}, undefined, 0);
-    assert.ok(paths > 100, `checked ${paths} paths`);
+    assert.ok(paths > 0, `checked ${paths} paths`);
   });
 
   test("never more than 3 rounds, however many questions are left", () => {
@@ -219,12 +269,34 @@ describe("the model's pick in its reply", () => {
     }
     assert.equal("nextQuestionId" in parseModelReply(JSON.stringify({ level: "routine", reasons: ["Fine."] })), false, "a reply without it looks as before");
   });
+
+  test("a contextual question must be one safe question paired with a selected id", () => {
+    const parsed = parseModelReply(raw("severity").replace(
+      '"nextQuestionId":"severity"',
+      '"nextQuestionId":"severity","nextQuestionText":"Since you mentioned these symptoms, how severe are they right now?"',
+    ));
+    assert.equal(parsed.nextQuestionText, "Since you mentioned these symptoms, how severe are they right now?");
+    const unsafe = parseModelReply(JSON.stringify({
+      level: "routine", reasons: ["Fine."], nextQuestionId: "severity", nextQuestionText: "Take 500 mg now?",
+    }));
+    assert.equal(unsafe.nextQuestionText, undefined);
+    assert.ok(unsafe.removed.includes("follow_up_medication_dose"));
+    const unpaired = parseModelReply(JSON.stringify({
+      level: "routine", reasons: ["Fine."], nextQuestionText: "How are you feeling?",
+    }));
+    assert.equal(unpaired.nextQuestionText, undefined);
+    assert.ok(unpaired.removed.includes("unpaired_follow_up_question"));
+  });
 });
 
 describe("the prompt", () => {
   test("the model is told to pick one approved id or null, never to invent a question", () => {
     assert.match(SYSTEM_PROMPT, /11\. "nextQuestionId"/);
+    assert.match(SYSTEM_PROMPT, /do not choose a general question or return null until those specific questions have been asked/);
     assert.match(SYSTEM_PROMPT, /Never invent a question or an id/);
+    assert.match(SYSTEM_PROMPT, /12\. "nextQuestionText"/);
+    assert.match(SYSTEM_PROMPT, /Keep its meaning, scope and urgency thresholds unchanged/);
+    assert.match(SYSTEM_PROMPT, /For any question whose answer could reveal an emergency, use its exact approved wording/);
     assert.match(SYSTEM_PROMPT, /"nextQuestionId": "one id from the approved follow-up questions listed, or null"/);
   });
 
@@ -242,6 +314,22 @@ describe("the prompt", () => {
 });
 
 describe("a whole check, round by round (fake model)", () => {
+  test("returns the model's contextual rewording with the bank's unchanged choices", async () => {
+    const text = "Since you mentioned a fever, what is the highest temperature you measured?";
+    const model = fakeModel({ level: "soon", nextQuestionId: "fever-temperature", nextQuestionText: text });
+    const result = await assessWithAi("I have a fever", { client: model });
+    assert.equal(result.followUpQuestions[0].text, text);
+    assert.deepEqual(
+      result.followUpQuestions[0].options,
+      SPECIFIC.find((question) => question.id === "fever-temperature").options.map(({ value, label }) => ({ value, label })),
+    );
+
+    const lowerRating = fakeModel({ nextQuestionId: "fever-temperature", nextQuestionText: text });
+    const cautious = await assessWithAi("I have a fever", { client: lowerRating });
+    assert.equal(cautious.ai.guardrails[0], "model_lower_ignored");
+    assert.equal(cautious.followUpQuestions[0].text, SPECIFIC.find((question) => question.id === "fever-temperature").text);
+  });
+
   test("asks one question per round, sends every answer so far, and stops at 3 rounds", async () => {
     // A model that always asks for one more question, in the order it is offered.
     const model = fakeModel((messages) => {

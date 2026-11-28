@@ -11,12 +11,35 @@ const NOW = "2026-10-12T09:00:00.000Z";
 let store;
 let nextId;
 let failLoading;
+// Set by holdHealthLoads(): loads wait for this promise, like a slow server.
+let heldLoads = null;
 export const calls = [];
 export function resetFakeHealth() {
   store = {};
   nextId = 1;
   failLoading = false;
+  heldLoads = null;
   calls.length = 0;
+}
+// Makes every getHealthProfile() from now on wait until the returned function is called, so tests can check
+// what the page shows before its background reload finishes.
+export function holdHealthLoads() {
+  let release;
+  heldLoads = new Promise((resolve) => { release = resolve; });
+  return () => { heldLoads = null; release(); };
+}
+// Makes the next write (add, update, remove) wait until the returned function is called.
+let heldWrite = null;
+export function holdNextWrite() {
+  let release;
+  heldWrite = new Promise((resolve) => { release = resolve; });
+  return () => release();
+}
+async function waitIfHeld() {
+  if (!heldWrite) return;
+  const wait = heldWrite;
+  heldWrite = null;
+  await wait;
 }
 resetFakeHealth();
 
@@ -69,6 +92,7 @@ function findFact(profileId, id, status) {
 
 export async function getHealthProfile(profileId, date) {
   calls.push(date ? ["getHealthProfile", profileId, date] : ["getHealthProfile", profileId]);
+  if (heldLoads) await heldLoads;
   if (failLoading) fail("Request failed.", 500);
   const data = profile(profileId);
   return {
@@ -80,17 +104,21 @@ export async function getHealthProfile(profileId, date) {
 }
 export async function addHealthFact(profileId, category, value) {
   calls.push(["addHealthFact", profileId, category, value]);
+  await waitIfHeld();
   if (taken(profileId, category, value)) fail("This is already recorded. Change or remove it instead.", 409);
-  return seedFact(profileId, category, value);
+  // A copy, like the JSON a real server sends, so the page never shares an object with the fake's store.
+  return { ...seedFact(profileId, category, value) };
 }
 export async function updateHealthFact(profileId, id, value) {
   calls.push(["updateHealthFact", profileId, id, value]);
+  await waitIfHeld();
   const fact = findFact(profileId, id, "confirmed");
   if (taken(profileId, fact.category, value, id)) fail("This is already recorded. Change or remove it instead.", 409);
-  return Object.assign(fact, { value, updatedAt: NOW });
+  return { ...Object.assign(fact, { value, updatedAt: NOW }) };
 }
 export async function removeHealthFact(profileId, id) {
   calls.push(["removeHealthFact", profileId, id]);
+  await waitIfHeld();
   findFact(profileId, id, "confirmed");
   profile(profileId).facts = profile(profileId).facts.filter((fact) => fact.id !== id);
 }
@@ -98,7 +126,7 @@ export async function confirmSuggestion(profileId, id) {
   calls.push(["confirmSuggestion", profileId, id]);
   const fact = findFact(profileId, id, "suggested");
   if (SINGLE.includes(fact.category)) profile(profileId).facts = profile(profileId).facts.filter((item) => !(item.status === "confirmed" && item.category === fact.category));
-  return Object.assign(fact, { status: "confirmed" });
+  return { ...Object.assign(fact, { status: "confirmed" }) };
 }
 export async function dismissSuggestion(profileId, id) {
   calls.push(["dismissSuggestion", profileId, id]);

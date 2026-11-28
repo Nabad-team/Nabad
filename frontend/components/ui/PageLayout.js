@@ -23,7 +23,7 @@ export function pageTitle(title) {
 //           "wide", so their content lines up with the header's edges; sign-in and info pages get "content".
 //   variant: "auth" centers a compact form panel; "dashboard" arranges the check-in actions.
 //   footer: optional page-specific note, shown above the site footer that every page gets.
-export default function PageLayout({ title, header, width: requestedWidth, variant, footer, children }) {
+export default function PageLayout({ title, header, width: requestedWidth, variant, footer, showFooterEmergencyCall = true, children }) {
   const width = requestedWidth || (header === undefined ? "content" : "wide");
   const container = width === "wide" ? "container container--wide" : "container";
   const fullTitle = pageTitle(title);
@@ -49,7 +49,7 @@ export default function PageLayout({ title, header, width: requestedWidth, varia
         {children}
       </main>
       {footer && <div className={`${container} page-note`}>{footer}</div>}
-      <SiteFooter width={width} />
+      <SiteFooter width={width} showEmergencyCall={showFooterEmergencyCall} />
     </div>
   );
 }
@@ -58,7 +58,7 @@ export default function PageLayout({ title, header, width: requestedWidth, varia
 export const STATUS_PAGE_URL = "https://stats.uptimerobot.com/GFwdUOKlhv";
 
 // The bottom of every page: the legal, contact and status links, the medical disclaimer and who made Nabad.
-export function SiteFooter({ width = "content" }) {
+export function SiteFooter({ width = "content", showEmergencyCall = true }) {
   const container = width === "wide" ? "container container--wide" : "container";
   return (
     <footer className="site-footer">
@@ -72,7 +72,7 @@ export function SiteFooter({ width = "content" }) {
           </ul>
         </nav>
         <p className="site-footer__disclaimer">
-          Nabad gives guidance, not a diagnosis. In an emergency, call <a href="tel:140">140</a>.
+          Nabad gives guidance, not a diagnosis.{showEmergencyCall && <> In an emergency, call <a href="tel:140">140</a>.</>}
         </p>
         <p>© 2026 Nabad</p>
         <p className="site-footer__credit">Built by Team 3 for CMPS 271 at the American University of Beirut.</p>
