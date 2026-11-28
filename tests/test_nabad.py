@@ -879,7 +879,12 @@ class SignedInWorkflowTests(NabadWebsiteTests):
     def test_authenticated_safety_check_result_and_read_aloud_control(self):
         # The old /triage page is gone: /symptoms now saves the symptoms and shows the safety check result.
         heading = self.submit_symptoms("Mild headache and tiredness since this morning")
-        self.assertTrue(heading.text.startswith("Urgency"), heading.text)
+        heading_text = self.wait.until(
+            lambda _: heading.get_attribute("textContent").strip()
+            if re.match(r"^Urgency:\s+\S", heading.get_attribute("textContent").strip())
+            else False
+        )
+        self.assertTrue(heading_text.startswith("Urgency:"), heading_text)
         result = self.visible((By.CSS_SELECTOR, "section[aria-labelledby='urgency-heading']"))
         self.assertIn("How soon:", result.text)
         # The engine's action is the result's main line; "What to do:" is said to screen readers before it.
