@@ -358,12 +358,34 @@ describe("Visit preparation page", () => {
     const link = await screen.findByRole("textbox", { name: /New secure link/ });
     expect(link.value).toMatch(/\/visit-prep-share\/secure-token$/);
     expect(writeText).toHaveBeenCalledWith(link.value);
-    fireEvent.click(screen.getByRole("button", { name: "Copy secure link" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Copied secure link. Copy again" }));
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("copied to your clipboard"));
     fireEvent.click(screen.getByRole("button", { name: "Revoke" }));
     await waitFor(() => expect(revokeVisitPrepShare).toHaveBeenCalledWith("self", "share-1"));
     expect(await screen.findByText("Revoked")).toBeInTheDocument();
+  });
+
+  test("focuses and selects the doctor link when clipboard access is denied", async () => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true, value: { writeText: jest.fn().mockRejectedValue(new Error("Clipboard unavailable")) },
+    });
+    createVisitPrepShare.mockResolvedValue({
+      token: "secure-token", share: { id: "share-1", createdAt: "2026-11-03T10:00:00.000Z", expiresAt: inAWeek, viewCount: 0, confirmedAt: null, revokedAt: null },
+    });
+    renderPage();
+
+    await openSharing();
+    fireEvent.click(await screen.findByRole("button", { name: "Create secure link" }));
+    const copyButton = await screen.findByRole("button", { name: "Copy secure link" });
+    await waitFor(() => expect(copyButton).toBeEnabled());
+    fireEvent.click(copyButton);
+
+    const link = screen.getByRole("textbox", { name: /New secure link/ });
+    await waitFor(() => expect(link).toHaveFocus());
+    expect(link.selectionStart).toBe(0);
+    expect(link.selectionEnd).toBe(link.value.length);
+    expect(screen.getByRole("status")).toHaveTextContent("Copy the selected secure link.");
   });
 
   // SCRUM-333: questions saved at any time are on the sheet, the shared doctor link, the export and the printout.
