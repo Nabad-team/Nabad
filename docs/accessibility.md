@@ -42,7 +42,7 @@ These checks require real observation; do not mark them passed based on axe alon
 
 | Area | Required acceptance check | Status |
 | --- | --- | --- |
-| Desktop screen reader | NVDA with Firefox or Chrome: headings/landmarks, names/roles/states, form hints/errors, search results, dialog announcements and focus restoration | NOT RUN with actual screen-reader users |
+| Desktop screen reader | NVDA: headings/landmarks, names/roles/states, form hints/errors, search results, dialog announcements and focus restoration | Partial guided pass in Microsoft Edge on Windows. See the walkthrough results below. |
 | Apple/mobile screen reader | VoiceOver/Safari and TalkBack/Chrome: navigation order, controls, emergency alert and saved offline card | NOT RUN |
 | Low vision | Real browser zoom to 200%/400%, text spacing overrides, OS forced colors, long/translated text, populated tables/charts and contrast review of every incomplete result | Partial automated browser coverage; manual combinations pending |
 | Keyboard | Complete sign-in, profile selection, error recovery, search, medications, privacy timeout and emergency flow without a pointer; no lost or obscured focus | Automated core checks; full manual task review pending |
@@ -66,4 +66,21 @@ Leave emergency phone and messaging links unactivated.
 | Share a visit sheet | Share with a doctor moves focus to the expiry selector. A successful copy announces status. When clipboard access fails, focus moves to the selected link for manual copying. |
 | Read vitals or the doctor summary at 375 px | Navigate the named tables with NVDA table commands. Column and date headers stay associated with their cells when rows display as cards. Each value is spoken once. |
 
-NVDA execution remains pending.
+### Guided Windows and Edge results
+
+A tester ran the checks below with NVDA on Windows in Microsoft Edge on
+29 November 2026 and confirmed the expected behavior. The app revision,
+viewport width, Windows, Edge and NVDA versions, and exact spoken wording
+were not captured.
+
+| Flow | Tester-confirmed outcome |
+| --- | --- |
+| Sign-in and skip link | NVDA announced the Email and Password fields, Log in button and empty-password warning. The tester confirmed the Skip to main content check worked. |
+| Symptom check | NVDA announced the follow-up and result. The tester also confirmed the emergency dialog announcement and Escape dismissal check. The exact focus destination after dismissal was not captured. |
+| Document upload | NVDA announced Document type after file selection and announced successful upload. |
+| Doctor link | NVDA announced the expiry selector and confirmed a successful copy. |
+| Vitals | NVDA announced column labels and readings during table navigation. |
+
+Remaining walkthrough coverage includes the active profile announcement,
+emergency dialog focus containment and exact return target, upload error
+announcements, denied clipboard access, and both tables at 375 CSS pixels.
