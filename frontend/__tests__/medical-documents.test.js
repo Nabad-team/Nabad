@@ -47,6 +47,27 @@ describe("Medical documents page", () => {
     expect(screen.getByText(/Any file type up to 10 MB each/)).toBeInTheDocument();
   });
 
+  test("highlights file drags without flickering over child elements and stages dropped files", async () => {
+    renderPage();
+    await screen.findByText(/No documents added yet/);
+    const zone = screen.getByText("Drag and drop files here");
+    fireEvent.dragEnter(zone, { dataTransfer: { types: ["text/plain"] } });
+    expect(zone).toHaveAttribute("data-dragging", "false");
+
+    const file = new File(["Example report"], "example.txt", { type: "text/plain" });
+    const dataTransfer = { types: ["Files"], files: [file] };
+    fireEvent.dragEnter(zone, { dataTransfer });
+    fireEvent.dragEnter(zone, { dataTransfer });
+    fireEvent.dragLeave(zone, { dataTransfer });
+    expect(zone).toHaveAttribute("data-dragging", "true");
+    fireEvent.drop(zone, { dataTransfer });
+
+    expect(zone).toHaveAttribute("data-dragging", "false");
+    expect(await screen.findByText("example.txt")).toBeInTheDocument();
+    expect(screen.getByLabelText("Document type")).toHaveFocus();
+    expect(uploadMedicalDocument).not.toHaveBeenCalled();
+  });
+
   test("uploads a selected PDF and displays the returned document", async () => {
     const notificationChanged = jest.fn();
     window.addEventListener(NOTIFICATIONS_CHANGED, notificationChanged);

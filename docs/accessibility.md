@@ -50,3 +50,20 @@ These checks require real observation; do not mark them passed based on axe alon
 | Content/cognition | Understandable errors, urgency/contact distinctions and offline stale-copy warnings | Use the [facilitated study](usability/emergency-flow/README.md); human sessions remain unrun |
 
 Coverage is sampled: a clean scan of an empty list does not establish accessibility of all data, validation paths, uploaded documents or future content. Do not suppress a finding simply to make CI green. File unresolved issues with steps, affected criteria, severity and an owner, fix blockers, then retest the affected state and assistive-technology combination. Five-person usability preparation or automated browser sessions are not a substitute for testing with people who use assistive technology.
+
+## Sprint 5 NVDA walkthrough
+
+Run with NVDA on Windows against a disposable app and the synthetic demo account.
+Record the browser and NVDA versions, observed speech, focus destination and any
+WCAG criterion affected. Open NVDA Speech Viewer to confirm announcements.
+Leave emergency phone and messaging links unactivated.
+
+| Flow | Expected announcement or focus behavior |
+| --- | --- |
+| Sign in and navigate | Email and password fields expose their labels. Errors are announced. The skip link places focus in main content, and the profile selector announces the active profile. |
+| Check symptoms | The question and its choices have names. An emergency dialog announces its name, keeps focus inside and restores focus when dismissed. Inline emergency guidance remains available. |
+| Upload a document | Add documents is keyboard accessible. Choosing a file moves focus to Document type. Errors and upload completion are announced. |
+| Share a visit sheet | Share with a doctor moves focus to the expiry selector. A successful copy announces status. When clipboard access fails, focus moves to the selected link for manual copying. |
+| Read vitals or the doctor summary at 375 px | Navigate the named tables with NVDA table commands. Column and date headers stay associated with their cells when rows display as cards. Each value is spoken once. |
+
+NVDA execution remains pending.

@@ -43,7 +43,8 @@ test("each chart says what it shows in words, and a table has every day", async 
   expect(screen.getByRole("figure", { name: "New accounts per day" })).toHaveTextContent("1 in 30 days. Busiest day: 10 Nov (1).");
   const table = screen.getByRole("table");
   expect(within(table).getAllByRole("row")).toHaveLength(31); // header + 30 days
-  expect(within(table).getByRole("rowheader", { name: "10 Nov" }).parentElement).toHaveTextContent("10 Nov3521");
+  const latestRow = within(table).getByRole("rowheader", { name: "10 Nov" }).parentElement;
+  expect(within(latestRow).getAllByRole("cell").map((cell) => cell.querySelector(".phone-card-label + span").textContent)).toEqual(["3", "5", "2", "1"]);
 });
 
 test("switching the period loads 7 or 90 days", async () => {

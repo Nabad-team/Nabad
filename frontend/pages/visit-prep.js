@@ -74,6 +74,8 @@ export default function VisitPrepPage() {
     if (focusSharing) document.getElementById("visit-prep-share-expiry")?.focus();
   }, [focusSharing]);
   const [newShareUrl, setNewShareUrl] = useState("");
+  const [copiedShareUrl, setCopiedShareUrl] = useState("");
+  const copyAttempt = useRef(0);
   const [sharing, setSharing] = useState(false);
   const [refreshingShares, setRefreshingShares] = useState(false);
   const [showAllSymptoms, setShowAllSymptoms] = useState(false);
@@ -95,7 +97,8 @@ export default function VisitPrepPage() {
     setOverrides({});
     setQuestions([]);
     setSectionDrafts({});
-    setShares([]); setNewShareUrl(""); setSharingOpen(false); setShowAllSymptoms(false);
+    copyAttempt.current += 1;
+    setShares([]); setNewShareUrl(""); setCopiedShareUrl(""); setSharingOpen(false); setShowAllSymptoms(false);
     Promise.all([getHealthProfile(profileId), getSymptomsForProfile(profileId), getVisitPrep(profileId), getVisitPrepShares(profileId)])
       .then(async ([health, symptoms, sheet, shared]) => {
         let savedDocuments = null;
@@ -227,15 +230,22 @@ export default function VisitPrepPage() {
   }
 
   async function createShare() {
-    setSharing(true); setError(""); setNotice(""); setNewShareUrl("");
+    const attempt = ++copyAttempt.current;
+    setSharing(true); setError(""); setNotice(""); setNewShareUrl(""); setCopiedShareUrl("");
     const sections = sheetSections().map(([title, text]) => ({ title, text: text || "No information recorded." }));
     try {
       const result = await createVisitPrepShare(profileId, { patientName: name, sections, documentIds: selectedDocumentIds, expiresInDays: Number(shareExpiry) });
       if (profileRef.current !== profileId) return;
       const url = `${window.location.origin}/visit-prep-share/${result.token}`;
       setNewShareUrl(url); setShares((current) => [result.share, ...current]);
-      try { await navigator.clipboard.writeText(url); setNotice("Secure link created and copied. It is shown only in this browser session."); }
-      catch { setNotice("Secure link created. Copy it below now; it will not be shown again."); }
+      try {
+        await navigator.clipboard.writeText(url);
+        if (profileRef.current !== profileId || copyAttempt.current !== attempt) return;
+        setCopiedShareUrl(url);
+        setNotice("Secure link created and copied. It is shown only in this browser session.");
+      } catch {
+        if (profileRef.current === profileId && copyAttempt.current === attempt) setNotice("Secure link created. Copy it below now; it will not be shown again.");
+      }
     } catch (failure) { if (profileRef.current === profileId) setError(failure.message); }
     finally { setSharing(false); }
   }
@@ -245,17 +255,24 @@ export default function VisitPrepPage() {
     setSharing(true); setError("");
     try {
       const result = await revokeVisitPrepShare(profileId, share.id);
-      if (profileRef.current === profileId) { setShares((current) => current.map((item) => item.id === share.id ? result.share : item)); setNotice("Shared link revoked."); setNewShareUrl(""); }
+      if (profileRef.current === profileId) { setShares((current) => current.map((item) => item.id === share.id ? result.share : item)); copyAttempt.current += 1; setNotice("Shared link revoked."); setNewShareUrl(""); setCopiedShareUrl(""); }
     } catch (failure) { if (profileRef.current === profileId) setError(failure.message); }
     finally { setSharing(false); }
   }
 
   async function copyShareLink() {
+    const attempt = ++copyAttempt.current;
     try {
       await navigator.clipboard.writeText(newShareUrl);
+      if (profileRef.current !== profileId || copyAttempt.current !== attempt) return;
+      setCopiedShareUrl(newShareUrl);
       setNotice("Secure link copied to your clipboard.");
     } catch {
-      document.getElementById("visit-prep-new-share")?.select();
+      if (profileRef.current !== profileId || copyAttempt.current !== attempt) return;
+      setCopiedShareUrl("");
+      const input = document.getElementById("visit-prep-new-share");
+      input?.focus();
+      input?.select();
       setNotice("Copy the selected secure link.");
     }
   }
@@ -276,7 +293,7 @@ export default function VisitPrepPage() {
       {/* One primary action, and the rest under More, on the right of the title row like every other page. The sharing
           panel opens from the primary button and stays open while links exist, so a clinician's confirmation is always visible. */}
       <PageTitle lead="A structured summary of saved symptom checks and confirmed health information."
-        action={data && <Button aria-expanded={showSharing} aria-controls="visit-prep-sharing" disabled={editing}
+        action={data && <Button aria-expanded={showSharing} aria-controls={showSharing ? "visit-prep-sharing" : undefined} disabled={editing}
           onClick={() => { setSharingOpen(true); setFocusSharing((count) => count + 1); }}>Share with a doctor</Button>}
         more={data && <MoreMenu id="visit-prep-more" items={[
           !editing && { label: "Edit visit sheet", disabled: exporting || saving, onClick: startEditing },
@@ -290,7 +307,7 @@ export default function VisitPrepPage() {
       {!data && !error && <CardsSkeleton label="Preparing your summary..." count={3} />}
       {data && (
         <>
-        {notice && <p className="visit-prep__notice" role="status">{notice}</p>}
+        <div role="status">{notice && <p className="visit-prep__notice">{notice}</p>}</div>
         {showSharing && <Card id="visit-prep-sharing" className="section visit-prep__sharing" aria-labelledby="visit-prep-sharing-heading">
           <h2 id="visit-prep-sharing-heading">Share securely with a doctor</h2>
           <p className="text-muted">Create a read-only snapshot. The unguessable link expires automatically, can be revoked, and lets the clinician mark the sheet accurate.</p>
@@ -301,7 +318,19 @@ export default function VisitPrepPage() {
             </select>
             <Button type="button" onClick={createShare} disabled={sharing || editing || saving}>{sharing ? "Creating..." : "Create secure link"}</Button>
           </div>
-          {newShareUrl && <div className="visit-prep__new-share"><label className="field__label" htmlFor="visit-prep-new-share">New secure link — copy it now</label><div className="visit-prep__copy-row"><input id="visit-prep-new-share" className="input" readOnly value={newShareUrl} onFocus={(event) => event.target.select()} /><Button type="button" variant="secondary" onClick={copyShareLink} aria-label="Copy secure link"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="11" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></svg><span>Copy</span></Button></div></div>}
+          {newShareUrl && (
+            <div className="visit-prep__new-share">
+              <label className="field__label" htmlFor="visit-prep-new-share">New secure link — copy it now</label>
+              <div className="visit-prep__copy-row">
+                <input id="visit-prep-new-share" className="input" readOnly value={newShareUrl} onFocus={(event) => event.target.select()} />
+                <Button type="button" variant="secondary" onClick={copyShareLink} disabled={sharing}
+                  aria-label={copiedShareUrl === newShareUrl ? "Copied secure link. Copy again" : "Copy secure link"}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="11" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></svg>
+                  <span>{copiedShareUrl === newShareUrl ? "Copied" : "Copy"}</span>
+                </Button>
+              </div>
+            </div>
+          )}
           {shares.length > 0 && <>
             <div className="visit-prep__status-heading"><p className="text-muted">The clinician’s confirmation appears below automatically. You can also refresh it now.</p><Button size="small" variant="secondary" type="button" disabled={refreshingShares} onClick={refreshShareStatus}>{refreshingShares ? "Refreshing..." : "Refresh status"}</Button></div>
             <ul className="visit-prep__shares" aria-label="Shared visit links">{shares.map((share) => {

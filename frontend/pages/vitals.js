@@ -128,7 +128,27 @@ export default function VitalsPage() {
           <TrendChart title="Heart rate" readings={sorted.filter(r => r.heartRate !== null)} lines={[{ key: "heartRate", label: "Heart rate" }]} unit="bpm" />
           <TrendChart title="Temperature" readings={sorted.filter(r => r.temperature !== null)} lines={[{ key: "temperature", label: "Temperature" }]} unit="°C" />
         </div>
-        <div className="vitals-table-wrap"><table className="vitals-table"><caption>Vital readings, newest first</caption><thead><tr><th>Date</th><th>Blood pressure</th><th>Heart rate</th><th>Temperature</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{sorted.map(reading => <tr key={reading.id}><td>{dateText(reading.recordedAt)}</td><td>{reading.systolic === null ? "—" : `${reading.systolic}/${reading.diastolic} mmHg`}</td><td>{reading.heartRate === null ? "—" : `${reading.heartRate} bpm`}</td><td>{reading.temperature === null ? "—" : `${reading.temperature}°C`}</td><td><Button variant="danger-quiet" size="small" disabled={busy} onClick={() => remove(reading)} aria-label={`Delete reading from ${dateText(reading.recordedAt)}`}>Delete</Button></td></tr>)}</tbody></table></div>
+        <div className="vitals-table-wrap">
+          <table className="vitals-table phone-card-table" role="table" aria-labelledby="vital-readings-caption">
+            <caption id="vital-readings-caption">Vital readings, newest first</caption>
+            <thead role="rowgroup"><tr role="row">
+              <th role="columnheader" scope="col">Date</th>
+              <th role="columnheader" scope="col">Blood pressure</th>
+              <th role="columnheader" scope="col">Heart rate</th>
+              <th role="columnheader" scope="col">Temperature</th>
+              <th role="columnheader" scope="col"><span className="sr-only">Actions</span></th>
+            </tr></thead>
+            <tbody role="rowgroup">{sorted.map(reading => (
+              <tr role="row" key={reading.id}>
+                <th role="rowheader" scope="row">{dateText(reading.recordedAt)}</th>
+                <td role="cell"><span className="phone-card-label" aria-hidden="true">Blood pressure</span><span>{reading.systolic === null ? "—" : `${reading.systolic}/${reading.diastolic} mmHg`}</span></td>
+                <td role="cell"><span className="phone-card-label" aria-hidden="true">Heart rate</span><span>{reading.heartRate === null ? "—" : `${reading.heartRate} bpm`}</span></td>
+                <td role="cell"><span className="phone-card-label" aria-hidden="true">Temperature</span><span>{reading.temperature === null ? "—" : `${reading.temperature}°C`}</span></td>
+                <td role="cell"><Button variant="danger-quiet" size="small" disabled={busy} onClick={() => remove(reading)} aria-label={`Delete reading from ${dateText(reading.recordedAt)}`}>Delete</Button></td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
       </>}
     </Card>
   </PageLayout>;
