@@ -187,6 +187,10 @@ export default function ProvidersPage() {
         result count at its end. "More filters" opens a panel under the row. */}
     <form id="provider-filters" className={`provider-filters${filtersOpen ? " provider-filters--open" : ""}`} aria-label={t("filtersLabel")} onSubmit={event => {
       event.preventDefault();
+      if (filtersOpen) {
+        setFiltersOpen(false);
+        event.currentTarget.querySelector(".provider-filters__submit")?.focus();
+      }
       applyFilters({ ...draft, type: draft.emergency24h ? "" : draft.type, ...(location || {}), page: 1 });
     }}>
       <div className="provider-filters__row">
@@ -221,7 +225,9 @@ export default function ProvidersPage() {
         <label className="check"><input type="checkbox" disabled={Boolean(draft.emergencyNeeds)} checked={draft.emergency24h} onChange={e => setDraft(old => ({ ...old, emergency24h: e.target.checked }))} /> <span>{t("emergencyOnly")}</span></label>
         <label className="check"><input type="checkbox" checked={draft.openNow} onChange={e => setDraft(old => ({ ...old, openNow: e.target.checked }))} /> <span>{t("openNow")}</span></label>
         {signedIn && <label className="check"><input type="checkbox" checked={draft.favorites} onChange={e => setDraft(old => ({ ...old, favorites: e.target.checked }))} /> <span>{t("favoritesOnly")}</span></label>}
-        {!loading && !error && <p role="status" className="provider-filters__count">{t("count", { count: data.total })}</p>}
+        <p role="status" className="provider-filters__count">
+          {!loading && !error && t("count", { count: data.total })}
+        </p>
       </div>
       <details className="provider-filters__advanced">
         <summary>{t("moreFilters")}<HeldIcon name="chevronDown" size="1.125rem" className="provider-filters__chevron" /></summary>

@@ -69,6 +69,13 @@ function MedicationForm({ idPrefix, initial, title, submitLabel, onSave, onCance
   const [problems, setProblems] = useState({});
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const addedReminder = useRef(null);
+
+  useEffect(() => {
+    if (addedReminder.current === null) return;
+    document.getElementById(`${idPrefix}-reminder-${addedReminder.current}`)?.focus();
+    addedReminder.current = null;
+  }, [fields.reminderTimes.length, idPrefix]);
 
   const update = (field) => (e) => setFields({ ...fields, [field]: e.target.value });
   const id = (field) => `${idPrefix}-${field}`;
@@ -109,7 +116,7 @@ function MedicationForm({ idPrefix, initial, title, submitLabel, onSave, onCance
         {MEDICATION_FORMS.map((form) => <option key={form} value={form}>{FORM_LABELS[form]}</option>)}
       </Input>
       <Input id={id("frequency")} label="How often" hint="For example twice a day, or every 8 hours" value={fields.frequency} onChange={update("frequency")} maxLength={LIMITS.frequency} autoComplete="off" />
-      <Input id={id("timesText")} label="Medication times (optional)" hint="For example 08:00, 20:00. These appear on the calendar." value={fields.timesText} onChange={update("timesText")} error={problems.timesText} autoComplete="off" />
+      <Input id={id("timesText")} label="Medication times (optional)" hint="For example 08:00, 20:00. These appear on the calendar. To get a notification, also add a daily reminder below." value={fields.timesText} onChange={update("timesText")} error={problems.timesText} autoComplete="off" />
       <div className="field-pair">
         <Input id={id("startDate")} label="Start date" type="date" value={fields.startDate} onChange={update("startDate")} error={problems.startDate} required />
         <Input id={id("endDate")} label="End date (optional)" type="date" min={fields.startDate || undefined} value={fields.endDate} onChange={update("endDate")} error={problems.endDate} />
@@ -125,7 +132,10 @@ function MedicationForm({ idPrefix, initial, title, submitLabel, onSave, onCance
           <Button variant="secondary" onClick={() => setFields(old => ({ ...old, reminderTimes: old.reminderTimes.filter((_, i) => i !== index) }))}>Remove reminder {index + 1}</Button>
         </div>)}
         <div><Button variant="secondary" disabled={fields.reminderTimes.length >= 12}
-          onClick={() => setFields(old => ({ ...old, reminderTimes: [...old.reminderTimes, ""] }))}>Add reminder time</Button></div>
+          onClick={() => {
+            addedReminder.current = fields.reminderTimes.length;
+            setFields(old => ({ ...old, reminderTimes: [...old.reminderTimes, ""] }));
+          }}>Add reminder time</Button></div>
         <Input id={id("reminderTimeZone")} label="Reminder time zone" value={fields.reminderTimeZone}
           onChange={update("reminderTimeZone")} error={problems.reminderTimeZone} hint="For example Asia/Beirut. Times stay in this zone when you travel." maxLength={64} />
         <p>Remove all times to turn reminders off for this medication. Discontinued medications do not send reminders. You can also turn medication notifications off in your profile.</p>

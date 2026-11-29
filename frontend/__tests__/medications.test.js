@@ -114,6 +114,8 @@ describe("Medications page", () => {
     await user.click((await screen.findAllByRole("button", { name: "Add medication" }))[0]);
     await user.type(screen.getByLabelText("Medication name"), "Test medicine");
     await user.click(screen.getByRole("button", { name: "Add reminder time" }));
+    expect(screen.getByLabelText("Medication times (optional)")).toHaveAccessibleDescription(/also add a daily reminder/);
+    expect(screen.getByLabelText("Reminder time 1")).toHaveFocus();
     await user.click(screen.getByRole("button", { name: "Save medication" }));
     expect(screen.getByLabelText("Reminder time 1")).toHaveAccessibleDescription(/Enter a time for every reminder/);
     expect(mockApi.addMedication).not.toHaveBeenCalled();
