@@ -7,7 +7,7 @@ flowchart TD
     user["Browser<br/>HTTPS, same-origin API calls<br/>permission prompts for location and microphone"]
     web["Vercel / Next.js<br/>CSP, anti-framing and nosniff headers<br/>strip spoofed IP headers"]
     boundary["Render API boundary<br/>trusted proxy secret and client IP<br/>origin checks, body limits and rate limits"]
-    session["Authentication<br/>signed session cookie<br/>password / Google sign-in and 2FA controls"]
+    session["Authentication<br/>signed session cookie<br/>password / Google sign-in and 2FA controls<br/>per-account password lock: 15, 30, 60 min"]
     owner["Authorization<br/>self or owned linked profile<br/>404 for inaccessible private records"]
     domain["Domain validation<br/>allowlisted inputs and capability filters<br/>triage rules set urgency floor"]
     db[("MongoDB Atlas<br/>separate staging and production databases")]
@@ -25,6 +25,8 @@ flowchart TD
     boundary -. "scrubbed failures" .-> tracking
     db -->|"scheduled authorized backup workflow"| backup
 ```
+
+Password guessing meets two layers. At the API boundary, rate limits count per account and network, and per network. In the authentication layer, each account counts its consecutive wrong passwords in the database, from any network: every 5 lock password sign-in for 15, then 30, then 60 minutes (capped), and email the owner one alert. The lock is temporary and capped, never permanent, so nobody can keep the owner locked out by typing wrong passwords for their email (a lockout denial of service). A locked account gets the same answer, after the same password-hash work, as a wrong password or an unknown email. Google sign-in is not affected. See [ADR-07](../quality-attributes.md#adr-07-lock-password-sign-in-temporarily-never-permanently).
 
 The public facility directory and its driving-time endpoint work without sign-in. Favorites and contribution writes require a signed-in account. The ownership layer applies to private patient data.
 

@@ -59,27 +59,27 @@ export default function DoctorSummary({ profileId, name, today, onClose }) {
       </dl>
 
       <div className="doctor-summary__scroll" role="region" aria-labelledby="doctor-table-caption" tabIndex={0}>
-        <table className="doctor-summary__table">
+        <table className="doctor-summary__table phone-card-table" role="table" aria-labelledby="doctor-table-caption">
           <caption id="doctor-table-caption">Fluids and sleep, day by day (newest first)</caption>
-          <thead>
-            <tr>
-              <th scope="col">Date</th>
-              <th scope="col">Fluids</th>
-              <th scope="col">Sleep</th>
-              <th scope="col">Bedtime to wake-up</th>
-              <th scope="col">Sleep quality</th>
-              <th scope="col">Note</th>
+          <thead role="rowgroup">
+            <tr role="row">
+              <th role="columnheader" scope="col">Date</th>
+              <th role="columnheader" scope="col">Fluids</th>
+              <th role="columnheader" scope="col">Sleep</th>
+              <th role="columnheader" scope="col">Bedtime to wake-up</th>
+              <th role="columnheader" scope="col">Sleep quality</th>
+              <th role="columnheader" scope="col">Note</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             {rows.map((day) => (
-              <tr key={day.date}>
-                <th scope="row">{shortDate(day.date)}</th>
-                <td>{day.totalMl === null ? <span className="text-muted">Not logged</span> : litresText(day.totalMl)}</td>
-                <td>{day.sleep ? hoursText(day.sleep.hours) : <span className="text-muted">Not logged</span>}</td>
-                <td>{sleepTimesText(day.sleep)}</td>
-                <td>{day.sleep ? QUALITY_WORDS[day.sleep.quality - 1] : ""}</td>
-                <td>{day.sleep?.note || ""}</td>
+              <tr role="row" key={day.date}>
+                <th role="rowheader" scope="row">{shortDate(day.date)}</th>
+                <td role="cell"><span className="phone-card-label" aria-hidden="true">Fluids</span><span>{day.totalMl === null ? <span className="text-muted">Not logged</span> : litresText(day.totalMl)}</span></td>
+                <td role="cell"><span className="phone-card-label" aria-hidden="true">Sleep</span><span>{day.sleep ? hoursText(day.sleep.hours) : <span className="text-muted">Not logged</span>}</span></td>
+                <td role="cell"><span className="phone-card-label" aria-hidden="true">Bedtime to wake-up</span><span>{sleepTimesText(day.sleep)}</span></td>
+                <td role="cell"><span className="phone-card-label" aria-hidden="true">Sleep quality</span><span>{day.sleep ? QUALITY_WORDS[day.sleep.quality - 1] : ""}</span></td>
+                <td role="cell"><span className="phone-card-label" aria-hidden="true">Note</span><span>{day.sleep?.note || ""}</span></td>
               </tr>
             ))}
           </tbody>

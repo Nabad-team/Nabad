@@ -292,6 +292,11 @@ test("phones: a Filters button with the number of active filters opens the rest;
   await user.click(toggle);
   expect(toggle).toHaveAttribute("aria-expanded", "true");
   expect(form).toHaveClass("provider-filters--open");
+  const submit = screen.getByRole("button", { name: "Search providers" });
+  await user.click(submit);
+  expect(toggle).toHaveAttribute("aria-expanded", "false");
+  expect(form).not.toHaveClass("provider-filters--open");
+  expect(submit).toHaveFocus();
   // Use my location and Show map stay at the top, outside the form.
   expect(form.contains(screen.getByRole("button", { name: "Use my location" }))).toBe(false);
   expect(form.contains(screen.getByRole("button", { name: "Show map" }))).toBe(false);

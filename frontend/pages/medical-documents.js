@@ -79,6 +79,8 @@ export default function MedicalDocumentsPage() {
   const { activeProfile } = useActiveProfile();
   const profileId = activeProfile?.id;
   const inputRef = useRef(null);
+  const dragDepth = useRef(0);
+  const [dragging, setDragging] = useState(false);
   const addButtonRef = useRef(null);
   const profileRef = useRef(profileId);
   profileRef.current = profileId;
@@ -99,6 +101,8 @@ export default function MedicalDocumentsPage() {
   const [dateTo, setDateTo] = useState("");
 
   useEffect(() => {
+    dragDepth.current = 0;
+    setDragging(false);
     if (!profileId) return undefined;
     const requested = profileId;
     setDocuments(null); setError(""); setPendingFiles(null);
@@ -109,9 +113,13 @@ export default function MedicalDocumentsPage() {
 
   // Step 1: files are chosen and checked, then the details panel asks for their type and date.
   function handleFiles(event) {
-    const files = Array.from(event.target.files || []);
+    prepareFiles(event.target.files);
     event.target.value = "";
-    if (!files.length || !profileId) return;
+  }
+
+  function prepareFiles(fileList) {
+    const files = Array.from(fileList || []);
+    if (!files.length || !profileId || busy) return;
     if (files.length > 10) { setError("Choose up to 10 files at a time."); return; }
     for (const file of files) {
       if (!file.size) { setError(`${file.name} is empty.`); return; }
@@ -120,6 +128,32 @@ export default function MedicalDocumentsPage() {
     setError(""); setNotice("");
     setDocumentType("other"); setDocumentDate("");
     setPendingFiles(files);
+  }
+
+  function enterDropZone(event) {
+    if (!event.dataTransfer.types.includes("Files")) return;
+    event.preventDefault();
+    dragDepth.current += 1;
+    if (profileId && !busy) setDragging(true);
+  }
+
+  function overDropZone(event) {
+    if (!event.dataTransfer.types.includes("Files")) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = profileId && !busy ? "copy" : "none";
+  }
+
+  function leaveDropZone() {
+    dragDepth.current = Math.max(0, dragDepth.current - 1);
+    if (!dragDepth.current) setDragging(false);
+  }
+
+  function dropFiles(event) {
+    if (!event.dataTransfer.types.includes("Files")) return;
+    event.preventDefault();
+    dragDepth.current = 0;
+    setDragging(false);
+    prepareFiles(event.dataTransfer.files);
   }
 
   // Step 2: upload them with the details from the panel.
@@ -189,6 +223,17 @@ export default function MedicalDocumentsPage() {
       </PageTitle>
       <input ref={inputRef} className="visually-hidden" type="file" multiple onChange={handleFiles} aria-label="Choose medical documents" tabIndex={-1} />
 
+      <div
+        className="medical-documents__drop-zone"
+        data-dragging={dragging && !busy}
+        onDragEnter={enterDropZone}
+        onDragOver={overDropZone}
+        onDragLeave={leaveDropZone}
+        onDrop={dropFiles}
+      >
+        {dragging && !busy ? "Drop files here" : "Drag and drop files here"}
+      </div>
+
       {/* After choosing files: their type and date, for every file in this upload. */}
       {pendingFiles && <InlinePanel id="document-details" title={pendingFiles.length === 1 ? "Details for 1 file" : `Details for ${pendingFiles.length} files`} onClose={() => setPendingFiles(null)} returnFocusTo={addButtonRef}>
         <ul className="medical-documents__pending">{pendingFiles.map((file, index) => <li key={`${file.name}-${index}`}>{file.name} <span className="text-muted">· {prettySize(file.size)}</span></li>)}</ul>
@@ -215,7 +260,7 @@ export default function MedicalDocumentsPage() {
         {notice && <p role="status" className="text-muted">{notice}</p>}
         {busy && <p className="text-muted progress-note" role="status">{uploadProgress ? `${uploadProgress}...` : "Uploading documents..."}</p>}
         {documents === null ? <DocumentsSkeleton label="Loading documents..." /> : documents.length ? <>
-          <div className="medical-documents__filters" aria-label="Filter documents">
+          <div className="medical-documents__filters" role="group" aria-label="Filter documents">
             <label className="field__label" htmlFor="filter-document-search">Search by file name</label>
             <input id="filter-document-search" className="input" type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
             <label className="field__label" htmlFor="filter-document-type">Filter by type</label>

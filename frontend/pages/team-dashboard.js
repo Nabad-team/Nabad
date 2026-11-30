@@ -118,19 +118,19 @@ export default function TeamDashboardPage() {
 
               <details className="usage-table">
                 <summary>Show the numbers for each day</summary>
-                <table>
+                <table className="phone-card-table" role="table" aria-label="Daily usage">
                   <caption className="visually-hidden">Usage per day, oldest first</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Day</th>
-                      {METRICS.map((metric) => <th key={metric.key} scope="col">{metric.label}</th>)}
+                  <thead role="rowgroup">
+                    <tr role="row">
+                      <th role="columnheader" scope="col">Day</th>
+                      {METRICS.map((metric) => <th key={metric.key} role="columnheader" scope="col">{metric.label}</th>)}
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody role="rowgroup">
                     {summary.daily.map((row) => (
-                      <tr key={row.day}>
-                        <th scope="row">{dayLabel(row.day)}</th>
-                        {METRICS.map((metric) => <td key={metric.key}>{number.format(row[metric.key])}</td>)}
+                      <tr role="row" key={row.day}>
+                        <th role="rowheader" scope="row">{dayLabel(row.day)}</th>
+                        {METRICS.map((metric) => <td role="cell" key={metric.key}><span className="phone-card-label" aria-hidden="true">{metric.label}</span><span>{number.format(row[metric.key])}</span></td>)}
                       </tr>
                     ))}
                   </tbody>

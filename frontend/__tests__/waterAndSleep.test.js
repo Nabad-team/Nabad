@@ -351,7 +351,7 @@ describe("Water and sleep page", () => {
 
     const table = within(section).getByRole("table", { name: "Fluids and sleep, day by day (newest first)" });
     expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Date", "Fluids", "Sleep", "Bedtime to wake-up", "Sleep quality", "Note"]);
-    const rows = within(table).getAllByRole("row").slice(1).map((row) => Array.from(row.querySelectorAll("th, td"), (cell) => cell.textContent));
+    const rows = within(table).getAllByRole("row").slice(1).map((row) => Array.from(row.querySelectorAll("th, td"), (cell) => (cell.querySelector(".phone-card-label + span") || cell).textContent));
     expect(rows).toHaveLength(14);
     expect(rows[0]).toEqual(["Mon 12 October 2026", "0.75 L", "Not logged", "", "", ""]);
     expect(rows[1]).toEqual(["Sun 11 October 2026", "Not logged", "7.3 hours", "23:40 to 07:00", "Well", "Woke at 3"]);
