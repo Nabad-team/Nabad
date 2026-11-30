@@ -159,3 +159,15 @@ test("the users collection has unique indexes on email and googleId", async () =
   assert.equal(googleId?.unique, true);
   assert.equal(googleId?.sparse, true);
 });
+
+test("Google sign-in still works while password sign-in is locked, and leaves the lock and the count alone", async () => {
+  const lockUntil = new Date(Date.now() + 30 * 60 * 1000);
+  await User.create({ name: "Locked", email: "locked@example.test", googleId: "google-locked", authProvider: "google", emailVerified: true, passwordHash: await bcrypt.hash(password, 4), failedLoginAttempts: 10, lockUntil });
+  const res = await googleSignIn({ sub: "google-locked", email: "locked@example.test", name: "Locked" });
+  assert.equal(res.status, 302);
+  assert.equal(res.location, "http://localhost:3000/dashboard");
+  assert.match(res.cookie, /accessToken=/);
+  const saved = await User.findOne({ googleId: "google-locked" });
+  assert.equal(saved.failedLoginAttempts, 10);
+  assert.equal(saved.lockUntil.getTime(), lockUntil.getTime());
+});

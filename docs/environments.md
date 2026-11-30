@@ -104,7 +104,7 @@ How it works instead:
    - With `API_PROXY_REQUIRED=true`, every request without the right secret gets **403**, except `GET /api/health` and `/api/health/ready`, which Render's health check uses. Nobody can bypass Vercel by calling `onrender.com` directly.
 3. **Locally** (Docker Compose, `npm run dev`), there is no secret, so the API uses the socket address and ignores every IP header.
 
-Sign-in, 2FA codes and email verification count **per account and network** (20 per 15 minutes), plus **200 per 15 minutes per network**. Sign-up and password reset send email, so they're strict **per email address**, whatever the network: 3 sign-ups and 3 reset emails per address per hour. They also have a higher cap **per network**: 60 sign-ups an hour, and 30 reset requests an hour, shared with setting the new password. A whole class on one campus IP can sign in and sign up, while one network still can't try many accounts or use up the shared Brevo budget (300 emails a day).
+Sign-in, 2FA codes and email verification count **per account and network** (20 per 15 minutes), plus **200 per 15 minutes per network**. Sign-up and password reset send email, so they're strict **per email address**, whatever the network: 3 sign-ups and 3 reset emails per address per hour. They also have a higher cap **per network**: 60 sign-ups an hour, and 30 reset requests an hour, shared with setting the new password. A whole class on one campus IP can sign in and sign up, while one network still can't try many accounts or use up the shared Brevo budget (300 emails a day). Each account also locks its password sign-in after 5 consecutive wrong passwords from any network ([ADR-07](./quality-attributes.md#adr-07-lock-password-sign-in-temporarily-never-permanently)), so rotating IPs doesn't help a guesser.
 
 **Check it:** `GET /api/health/client-ip`. On staging (and locally) it returns your own IP as the API sees it, and `viaAppProxy: true` when the request came through our proxy with the right secret. In production it returns **only** `{"viaAppProxy": true}` or `false`, never an address, so you can check that the production secrets match before turning enforcement on.
 
@@ -137,7 +137,7 @@ UptimeRobot checks production every 5 minutes, and the public status page is htt
 - **Email: 300 a day, shared.** Staging and production send through the same Brevo account, and the free plan allows 300 emails a day across both. Automated scans on staging (for example the OWASP ZAP task) must exclude or rate-limit the endpoints that send email:
   - `POST /api/auth/signup` and `POST /api/auth/verify-email/resend` (verification email)
   - `POST /api/auth/forgot-password` (reset email)
-  - `POST /api/auth/login` (2FA code, lockout alert after wrong codes), `POST /api/auth/2fa/resend` and `POST /api/auth/2fa/setup` (2FA codes)
+  - `POST /api/auth/login` (2FA code, lockout alerts after wrong passwords or wrong codes), `POST /api/auth/2fa/resend` and `POST /api/auth/2fa/setup` (2FA codes)
   - `POST /api/care-circle/invites` (invitation email)
 
   The data export (a "your data was downloaded" notice) and care circle alerts also send one email each, but a scan rarely reaches them in bulk. Otherwise a scan can use up the day's quota, and production users stop getting their sign-in codes and reset links.

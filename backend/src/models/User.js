@@ -36,6 +36,8 @@ const userSchema = new mongoose.Schema(
     // retention), these keys remain so a milestone can never reappear later. They never encode health results.
     organizationalMilestones: { type: [String], default: [], select: false },
 
+    // Password sign-in lock (passwordLockout.js): consecutive wrong passwords, not cleared when a lock ends (the
+    // lock level is this count / 5), and when password sign-in is locked until.
     failedLoginAttempts: { type: Number, default: 0 },
     lockUntil: { type: Date, default: null },
 
@@ -65,9 +67,5 @@ const userSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
-
-userSchema.methods.isLocked = function () {
-  return !!(this.lockUntil && this.lockUntil > Date.now());
-};
 
 module.exports = mongoose.model("User", userSchema);

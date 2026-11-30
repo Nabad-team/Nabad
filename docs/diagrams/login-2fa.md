@@ -14,19 +14,20 @@ sequenceDiagram
 
     U->>FE: Email and password
     FE->>PX: POST /api/auth/login { email, password }
-    PX->>AU: Forwards (20 sign-in requests per 15 min per IP)
+    PX->>AU: Forwards (rate limits: 20 per account and network,<br/>200 per network, per 15 min)
     AU->>DB: Find the user by email
 
-    alt Unknown email
-        AU->>AU: Same Argon2id work as a real account
-        AU-->>FE: 401 Invalid email or password
-    else Account locked (5 wrong passwords)
-        AU-->>FE: 423 Account temporarily locked, try again later
+    alt Unknown email, or password sign-in locked
+        AU->>AU: Same password-hash work as a real account
+        AU-->>FE: 401 Invalid email or password (nothing counted)
     else Wrong password
-        AU->>DB: failedLoginAttempts + 1, at 5: lock for 15 min
+        AU->>DB: Atomically: count + 1, every 5th: lock 15, 30, then 60 min
+        opt This one started a lock
+            AU-)EM: Security alert email to the user
+        end
         AU-->>FE: 401 Invalid email or password (same message)
     else Right password
-        AU->>DB: Reset the failed-attempt count
+        AU->>DB: Set the count back to 0 (refused if a lock just started)
         alt 2FA on and no valid trusted-device cookie
             AU->>AU: 2FA step locked? Then 429, no code is sent
             AU->>DB: Store HMAC of a 6-digit code, valid 10 min<br/>(1 per minute, 5 per hour)
@@ -59,7 +60,7 @@ sequenceDiagram
     FE-->>U: Dashboard (session: 30 min idle, 12 h maximum)
 ```
 
-- **Two lockouts.** 5 wrong passwords lock the account for 15 minutes (423). 10 wrong 2FA codes in an hour lock the 2FA step for 30 minutes (429) and email a security alert; while it is locked no code is checked, not even a right one.
-- **Nothing to guess from.** An unknown email and a wrong password get the same answer in the same time; 2FA is only mentioned after the right password.
+- **Two lockouts.** Every 5 consecutive wrong passwords, from any network, lock password sign-in for 15, then 30, then 60 minutes (capped) and email a security alert. The count survives a lock ending; only a successful password sign-in or a password reset sets it back to 0. A locked account gets the same 401 as a wrong password, and Google sign-in still works ([ADR-07](../quality-attributes.md#adr-07-lock-password-sign-in-temporarily-never-permanently)). 10 wrong 2FA codes in an hour lock the 2FA step for 30 minutes (429) and email a security alert; while it is locked no code is checked, not even a right one.
+- **Nothing to guess from.** An unknown email, a wrong password and a locked account get the same answer in the same time; 2FA is only mentioned after the right password.
 - **Stored as hashes only.** The code is stored as an HMAC keyed with `TWO_FACTOR_CODE_SECRET`, trusted-device tokens as SHA-256; the browser holds the only copy of each.
 - **Sessions.** Sign-out and password reset increase the user's `authVersion`, which ends every session and every pending 2FA challenge.

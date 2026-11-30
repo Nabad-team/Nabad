@@ -6,20 +6,20 @@ const rateLimit = require("../rateLimit");
 const crypto = require("crypto");
 const User = require("../models/User");
 const { checkNewPassword, findPasswordProblem, MAX_BYTES: MAX_PASSWORD_BYTES } = require("../passwordPolicy");
-const { hashPassword, checkUserPassword } = require("../passwordHashing");
+const passwordHashing = require("../passwordHashing");
+const { hashPassword, checkUserPassword } = passwordHashing;
 const { requireAuth } = require("../middleware/authMiddleware");
 const { signAccessToken, setAuthCookie } = require("../session");
 const { sessionConfig } = require("../sessionConfig");
 const { cookieOptions, twoFactorOnSignup, TRUSTED_DEVICE_COOKIE, trustedDeviceCookieOptions } = require("../config");
 const { logEvent, logError } = require("../logger");
 const { UserError, sendError } = require("../userError");
-const { mailer, logEmailFailure, sendInBackground } = require("../email");
+const { mailer, logEmailFailure, sendInBackground, sendEmail } = require("../email");
 const { hashCode, codeMatches, isLocked, lockedError, recordWrongCode, reserveCodeSend, lockoutAlert } = require("../twoFactorProtection");
+const { isPasswordLocked, recordFailedPassword, clearFailedPasswords, passwordLockAlert } = require("../passwordLockout");
 const asyncRoute = (handler) => (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next);
 
 const router = express.Router();
-const MAX_FAILED_ATTEMPTS = 5;
-const LOCK_TIME_MS = 15 * 60 * 1000;
 const TWO_FACTOR_CODE_TTL_MS = 10 * 60 * 1000;
 const TWO_FACTOR_RESEND_MS = 60 * 1000;
 const TWO_FACTOR_MAX_ATTEMPTS = 5;
@@ -32,7 +32,8 @@ const MAX_TRUSTED_DEVICES = 10;
 
 // Sign-in, 2FA codes and email verification count per account AND network (client IP): many people share one
 // public IP on a campus or mobile network, and one person's typos must not lock everyone else out. A higher cap per
-// IP still stops one network trying many accounts. Each account also locks itself after repeated wrong passwords.
+// IP still stops one network trying many accounts. On top of these, each account's password sign-in locks itself
+// after 5 consecutive wrong passwords, from any network (passwordLockout.js).
 const AUTH_WINDOW_MS = 15 * 60 * 1000;
 const AUTH_PER_IP_CAP = 200;
 function accountKey(req) {
@@ -133,6 +134,11 @@ async function rememberDevice(user, res) {
   await User.updateOne({ _id: user._id }, { $pull: { trustedDevices: { expiresAt: { $lte: new Date() } } } });
   await User.updateOne({ _id: user._id }, { $push: { trustedDevices: { $each: [{ tokenHash: hash(token), expiresAt: new Date(Date.now() + TRUSTED_DEVICE_TTL_MS) }], $sort: { expiresAt: 1 }, $slice: -MAX_TRUSTED_DEVICES } } });
   res.cookie(TRUSTED_DEVICE_COOKIE, token, { ...trustedDeviceCookieOptions(), maxAge: TRUSTED_DEVICE_TTL_MS });
+}
+// The security alert when a password sign-in lock begins (recordFailedPassword returns true once per lock).
+function alertPasswordLock(req, user) {
+  logEvent("password_signin_locked", { requestId: req.requestId, userId: String(user._id) });
+  sendEmail(req, passwordLockAlert(user), "password_lock_alert_not_sent");
 }
 // Starts the security alert when a lockout begins (recordWrongCode returns true once per lockout).
 function alertLockout(req, user) {
@@ -278,20 +284,21 @@ router.post("/login", loginLimiter, async (req, res) => {
     // Longer than any password can be: refused before any lookup or hashing, the same for every account.
     if (Buffer.byteLength(password, "utf8") > MAX_PASSWORD_BYTES) return res.status(401).json(genericError);
     const user = await User.findOne({ email: String(email).trim().toLowerCase() });
-    if (!user) {
-      // The same password work as for a real account (passwordHashing.js), so the time taken doesn't tell.
-      await checkUserPassword(null, password);
+    if (!user || isPasswordLocked(user)) {
+      // An unknown email, or an account whose password sign-in is locked (passwordLockout.js): the same password
+      // work as for a real account (passwordHashing.js) and the same answer as a wrong password, so neither the
+      // reply nor its timing shows that the account exists or is locked. Nothing is counted or saved, and a
+      // correct password is refused too.
+      await passwordHashing.verifyPassword(user?.passwordHash, password);
       return res.status(401).json(genericError);
     }
-    if (user.isLocked()) return res.status(423).json({ error: "Account temporarily locked due to failed attempts. Try again later." });
     // An old bcrypt hash is replaced with Argon2id here, after a successful check. A failed one changes nothing.
     if (!(await checkUserPassword(user, password))) {
-      user.failedLoginAttempts += 1;
-      if (user.failedLoginAttempts >= MAX_FAILED_ATTEMPTS) { user.lockUntil = new Date(Date.now() + LOCK_TIME_MS); user.failedLoginAttempts = 0; }
-      await user.save();
+      if (await recordFailedPassword(user._id)) alertPasswordLock(req, user);
       return res.status(401).json(genericError);
     }
-    user.failedLoginAttempts = 0; user.lockUntil = null; await user.save();
+    // A correct password sets the count back to 0, unless a lock started meanwhile: then it's refused like the rest.
+    if (!(await clearFailedPasswords(user._id))) return res.status(401).json(genericError);
     if (user.twoFactorEnabled && !isTrustedDevice(user, req.cookies?.[TRUSTED_DEVICE_COOKIE])) {
       // Told only after the right password, like the code request itself, so it reveals nothing more.
       if (isLocked(user)) throw lockedError();
