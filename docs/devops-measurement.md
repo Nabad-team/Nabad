@@ -332,7 +332,10 @@ History, the earlier snapshot:
 - **Anonymous totals only.** The `UsageDaily` collection stores one document per day with three numbers. It holds no user ID, symptom, urgency level, IP address or cookie, and its schema rejects any other field (`strict: "throw"`).
 - **90-day expiry.** Each day's counts are deleted after 90 days (a TTL index).
 - **Account counts:** only creation dates are read. No ID, name or email leaves the database.
+- **All-time totals** (`overall` in the summary, added 1 Dec 2026): total accounts, accounts with two-factor sign-in turned on (as a count and a percentage, to one decimal place), and care providers listed in Find care. Each is a single `countDocuments` the database computes ([backend/src/routes/usage.js](../backend/src/routes/usage.js), `overallTotals`); no account or provider document is read, nothing is stored, and no ID, name or email leaves the database. Urgency levels, symptoms and anything per user are never collected or shown. Google sign-in accounts can't turn on Nabad's own two-factor sign-in (Google protects their sign-in), so the percentage counts them among the accounts without it.
 - **Who can see it:** signed-in team members whose *verified* email is in `TEAM_DASHBOARD_EMAILS`. Everyone else gets the same 404 as a route that doesn't exist.
+- **Team-only link:** `GET /api/usage/access` answers 204 (no body) for the same team members and the same 404 for everyone else, so the web app shows a "Team dashboard" link in the account menu only to the team. The team list never reaches the browser. It has the summary's rate limit (30 a minute per account, counted separately) and is not logged.
+- **Service status:** the dashboard links to the same public status page as the footer (`STATUS_PAGE_URL` in `frontend/components/ui/PageLayout.js`).
 - **Audit log:** each view logs who looked, never what they saw.
 
 **Why the numbers are small:** Nabad is a course pilot without public users. The figures mostly reflect the team, testers and demos, so they say little about adoption.

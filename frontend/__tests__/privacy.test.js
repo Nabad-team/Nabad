@@ -52,7 +52,7 @@ describe("Privacy Policy Page", () => {
     render(<PrivacyPolicy />);
 
     expect(
-      screen.getByText(/November 23, 2026/)
+      screen.getByText(/December 1, 2026/)
     ).toBeInTheDocument();
   });
 
@@ -118,6 +118,7 @@ test("explains anonymous counters and public-only offline caching", () => {
   const { container } = render(<PrivacyPolicy />);
   expect(screen.getByRole("heading", { name: "Anonymous usage statistics" })).toBeInTheDocument();
   expect(container).toHaveTextContent("kept for up to 90 days");
+  expect(container).toHaveTextContent("how many have two-factor sign-in turned on, and how many care providers are listed. These are totals only.");
   expect(container).toHaveTextContent("does not cache your account pages, health records or API responses");
   expect(screen.getByRole("heading", { name: "Offline emergency help" })).toBeInTheDocument();
 });

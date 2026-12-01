@@ -19,7 +19,7 @@ export default function PrivacyPolicy() {
       </PageTitle>
 
       <p>
-        <strong>Last updated:</strong> November 23, 2026
+        <strong>Last updated:</strong> December 1, 2026
       </p>
 
       <h2>Information Nabad stores</h2>
@@ -295,6 +295,15 @@ export default function PrivacyPolicy() {
         location, IP address, cookies or individual activity history. They are
         kept for up to 90 days and are not sent to an advertising or analytics
         service. A resubmitted initial check is counted as another request.
+      </p>
+
+      <p>
+        The Nabad team also sees a few overall numbers that the database
+        counts when the team looks: how many accounts there are and how many
+        were created each day, how many have two-factor sign-in turned on, and
+        how many care providers are listed. These are totals only. They never
+        include names, email addresses, symptoms, urgency levels or anything
+        about one person.
       </p>
 
       <h2>Offline emergency help</h2>
