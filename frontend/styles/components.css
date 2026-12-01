@@ -4727,6 +4727,16 @@ select.input {
   color: var(--color-text-muted);
 }
 
+/* The link to the public status page, above the period choice. */
+.usage-status {
+  margin: 0 0 var(--space-4);
+}
+
+/* All-time totals (accounts, two-factor sign-in, care providers listed), between the period's totals and the charts. */
+.usage-overall h2 {
+  margin: var(--space-5) 0 0;
+}
+
 .usage-totals {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));

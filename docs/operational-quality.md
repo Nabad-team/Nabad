@@ -30,12 +30,13 @@ Choose 1 through 90 days. Output is aggregate JSON, with totals and daily rows i
 
 ### Team dashboard (SCRUM-311)
 
-The same totals are on the **Team dashboard** at `/team-dashboard` for team members, so nobody needs database access to follow adoption. It shows, for the last 7, 30 or 90 UTC days: symptom checks started, assessments completed, follow-up rounds and new accounts, as totals, a chart per day and a table of every day.
+The same totals are on the **Team dashboard** at `/team-dashboard` for team members, so nobody needs database access to follow adoption. It shows, for the last 7, 30 or 90 UTC days: symptom checks started, assessments completed, follow-up rounds and new accounts, as totals, a chart per day and a table of every day. Under "All time" it shows total accounts, accounts with two-factor sign-in on (count and percentage) and care providers listed. A "Service status" link opens the public status page (the footer's `STATUS_PAGE_URL`).
 
 - **Who can see it:** signed-in accounts whose **verified** email is listed in `TEAM_DASHBOARD_EMAILS` on the API (comma-separated, any case). Unset means nobody. Everyone else gets the same 404 as a page that doesn't exist, and the page says it is for the team. An unverified account can't get in by signing up with a team member's address. Changing the list is an environment change: ask Gerges.
-- **What it sends:** `GET /api/usage/summary?days=7|30|90` returns only the UTC dates, the four counts per day and their totals. New accounts are counted from account creation dates alone; no id, name, email, symptom, urgency level or health record is read into the answer. Each view logs `team_dashboard_viewed` with the viewer's account id, never what they saw.
-- **What the numbers mean:** requests, not unique people (as above). The page is not linked from the patient navigation and is kept out of search engines (`robots.txt`).
-- **Tests:** `backend/tests/teamDashboard.test.js` (access, counts, quiet days, nothing personal in the answer or logs) and `frontend/__tests__/teamDashboard.test.js`.
+- **What it sends:** `GET /api/usage/summary?days=7|30|90` returns only the UTC dates, the four counts per day and their totals, and the three all-time counts (`overall`), each computed by the database as a single count. New accounts are counted from account creation dates alone; no id, name, email, symptom, urgency level or health record is read into the answer. Each view logs `team_dashboard_viewed` with the viewer's account id, never what they saw.
+- **The link:** the account menu shows "Team dashboard" only when `GET /api/usage/access` answers 204, which it does only for the team members above (everyone else: the same 404). The team list never reaches the browser.
+- **What the numbers mean:** requests, not unique people (as above). The page is kept out of search engines (`robots.txt`).
+- **Tests:** `backend/tests/teamDashboard.test.js` (access, the access check, counts, all-time totals, quiet days, nothing personal in the answer or logs), `frontend/__tests__/teamDashboard.test.js`, `frontend/__tests__/AppHeader.test.js` ("Team dashboard link") and `frontend/__tests__/usageApi.test.js`.
 
 ## Availability resilience
 

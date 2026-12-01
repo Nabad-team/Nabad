@@ -16,6 +16,7 @@ import HeaderSearch from "./HeaderSearch";
 import NavIcon from "./NavIcon";
 import BottomTabBar from "./BottomTabBar";
 import useDesktopLayout from "./useDesktopLayout";
+import { checkTeamAccess } from "../lib/usageApi";
 
 // The main sections, in the order they appear. A new top-level page goes here.
 // Each label is exactly the page's title, so people see the same name in the menu, the tab and the heading.
@@ -44,6 +45,24 @@ export const ACCOUNT_LINKS = [
   { href: "/emergency-card", label: "Emergency information card", shortLabel: "Emergency information card" },
   { href: "/privacy", label: "Privacy Policy", shortLabel: "Privacy Policy" },
 ];
+// Shown at the end of the account menu, only when the API says this account is on the team (GET /api/usage/access
+// answers 204). The team list stays on the server; everyone else never sees the link.
+export const TEAM_DASHBOARD_LINK = { href: "/team-dashboard", label: "Team dashboard", shortLabel: "Team dashboard" };
+
+// One check per signed-in account and page load (the answer is kept until the page reloads, which sign-out does).
+const teamAccessByAccount = new Map();
+export function resetTeamAccessCache() { teamAccessByAccount.clear(); }
+function useTeamAccess(signedIn, accountId) {
+  const [isTeam, setIsTeam] = useState(false);
+  useEffect(() => {
+    if (!signedIn || !accountId) { setIsTeam(false); return undefined; }
+    let current = true;
+    if (!teamAccessByAccount.has(accountId)) teamAccessByAccount.set(accountId, checkTeamAccess().catch(() => false));
+    teamAccessByAccount.get(accountId).then((allowed) => { if (current) setIsTeam(allowed === true); });
+    return () => { current = false; };
+  }, [signedIn, accountId]);
+  return isTeam;
+}
 
 const DOCUMENT_LINK = link("/medical-documents", "My documents", "documents");
 const WORKSPACE_LINKS = [...MAIN_LINKS.slice(0, -1), DOCUMENT_LINK, MAIN_LINKS[MAIN_LINKS.length - 1]];
@@ -257,7 +276,9 @@ export default function AppHeader() {
   const path = useCurrentPath();
   const account = useDisclosure();
   const mobile = useDisclosure();
-  const accountPage = ACCOUNT_LINKS.some((link) => link.href === path);
+  const isTeam = useTeamAccess(signedIn, selfProfile?.id);
+  const accountLinks = isTeam ? [...ACCOUNT_LINKS, TEAM_DASHBOARD_LINK] : ACCOUNT_LINKS;
+  const accountPage = accountLinks.some((link) => link.href === path);
   const desktop = useDesktopLayout();
   const sidebar = signedIn && desktop;
 
@@ -308,7 +329,7 @@ export default function AppHeader() {
                         </p>
                       )}
                       <nav aria-label="Account">
-                        <NavLinks links={ACCOUNT_LINKS} path={path} className="account-menu__list" simplified={preferences.simplifiedMode} />
+                        <NavLinks links={accountLinks} path={path} className="account-menu__list" simplified={preferences.simplifiedMode} />
                       </nav>
                       <Button variant="secondary" size="small" block onClick={() => signOut()}>Sign out</Button>
                     </div>
@@ -333,7 +354,7 @@ export default function AppHeader() {
               </nav>
               <ProfileSwitcher id="profile-switcher-mobile" showLabel />
               <nav aria-label="Account">
-                <NavLinks links={ACCOUNT_LINKS} path={path} className="mobile-menu__list" simplified={preferences.simplifiedMode} />
+                <NavLinks links={accountLinks} path={path} className="mobile-menu__list" simplified={preferences.simplifiedMode} />
               </nav>
               <Button variant="secondary" block onClick={() => signOut()}>Sign out</Button>
             </div>
