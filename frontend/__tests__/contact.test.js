@@ -21,6 +21,11 @@ describe("Contact page", () => {
     expect(screen.getByText(/Please don't include passwords or health details/)).toBeInTheDocument();
   });
 
+  test("points to the Help and FAQ page", () => {
+    render(<ContactPage />);
+    expect(screen.getByRole("link", { name: "Help and FAQ" })).toHaveAttribute("href", "/help");
+  });
+
   test("points to the status page, in a new tab", () => {
     render(<ContactPage />);
     const link = screen.getByRole("link", { name: "status page" });

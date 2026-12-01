@@ -34,7 +34,7 @@ describe("PageLayout", () => {
     expect(meta("property", "og:image")).toBe("https://nabad-psi.vercel.app/og-image.png");
   });
 
-  test("every page gets a footer with the legal links, the status page, the disclaimer and the team credit", () => {
+  test("every page gets a footer with the legal links, help, the status page, the disclaimer and the team credit", () => {
     render(<PageLayout title="Dashboard">content</PageLayout>);
 
     const footer = screen.getByRole("contentinfo");
@@ -42,6 +42,7 @@ describe("PageLayout", () => {
     expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
       ["Privacy", "/privacy"],
       ["Terms of Use", "/terms"],
+      ["Help", "/help"],
       ["Contact", "/contact"],
       ["Status", STATUS_PAGE_URL],
     ]);

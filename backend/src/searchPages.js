@@ -20,4 +20,5 @@ module.exports = [
   ["My history", "/my-history", "health story timeline month past symptoms visits recall questions when last time"],
   ["Emergency information card", "/emergency-card", "print medical card"],
   ["Privacy Policy", "/privacy", "personal data"],
+  ["Help and FAQ", "/help", "questions faq support locked sign in two-factor delete account contact"],
 ];

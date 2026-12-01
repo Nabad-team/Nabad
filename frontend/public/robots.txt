@@ -1,4 +1,4 @@
-# Public pages: the landing page, Find care (/providers), /privacy, /terms and /contact.
+# Public pages: the landing page, Find care (/providers), /privacy, /terms, /contact and /help.
 # Everything else is a signed-in page or part of signing in, and /api is the backend.
 User-agent: *
 Allow: /$
@@ -6,6 +6,7 @@ Allow: /providers
 Allow: /privacy
 Allow: /terms
 Allow: /contact
+Allow: /help
 Disallow: /api/
 Disallow: /dashboard
 Disallow: /my-health

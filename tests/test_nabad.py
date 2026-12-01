@@ -477,7 +477,7 @@ class PublicPageTests(NabadWebsiteTests):
         self.sign_out_of_browser()
 
     def test_accessibility_public_pages(self):
-        for path in ("/login", "/signup", "/forgot-password", "/providers", "/offline.html"):
+        for path in ("/login", "/signup", "/forgot-password", "/providers", "/help", "/offline.html"):
             with self.subTest(path=path):
                 self.open(path)
                 self.visible((By.TAG_NAME, "h1"))
@@ -491,6 +491,7 @@ class PublicPageTests(NabadWebsiteTests):
             ("/forgot-password", "Reset"),
             ("/reset-password", "Password"),
             ("/verify-email", "Verify"),
+            ("/help", "Help and FAQ"),
         )
         for path, title in pages:
             with self.subTest(path=path):

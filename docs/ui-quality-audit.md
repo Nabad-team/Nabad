@@ -10,7 +10,7 @@ Every page was checked for: (1) one matching title and H1, (2) a useful lead, (3
 
 | Area | Pages audited | State coverage and result |
 | --- | --- | --- |
-| Public and authentication | `/`, `/login`, `/signup`, `/forgot-password`, `/reset-password`, `/verify-email`, `/providers`, `/providers/[id]`, `/contact`, `/privacy`, `/terms`, `/404`, `/500` | Forms, validation, busy feedback, public loading/errors and no-result recovery are covered by page tests and public browser scans. Pass. |
+| Public and authentication | `/`, `/login`, `/signup`, `/forgot-password`, `/reset-password`, `/verify-email`, `/providers`, `/providers/[id]`, `/contact`, `/help`, `/privacy`, `/terms`, `/404`, `/500` | Forms, validation, busy feedback, public loading/errors and no-result recovery are covered by page tests and public browser scans. Pass. |
 | Core signed-in flow | `/dashboard`, `/symptoms`, `/health-assistant`, `/notifications`, `/onboarding` | Loading, failure and first-use states are explicit. Dashboard progress was fixed in this audit: plain sentences replace empty rings, and missing water/sleep is stated as “not logged yet” instead of displaying zero. Pass after fix. |
 | Care and tracking | `/appointments`, `/medications`, `/medication-overview`, `/water-and-sleep`, `/wellbeing`, `/team-dashboard` | Add/edit forms, confirmation, optimistic rollback, empty lists, partial failures and permission states are covered. Pass. |
 | Records | `/my-health`, `/my-history`, `/vitals`, `/medical-documents`, `/visit-prep`, `/visit-prep-share/[token]`, `/emergency-card` | Loading, empty, filters, invalid input and save/export feedback are explicit. Documents gained a safe Preview action in this audit; unsupported active formats remain download-only. Pass after fix. |

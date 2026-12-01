@@ -480,7 +480,7 @@ def run_staging(zap, args):
     zap.call("spider", "action", "setOptionProcessForm", Boolean=False)
     zap.call("spider", "action", "setOptionThreadCount", Integer=1)
     zap.call("spider", "action", "setOptionMaxDepth", Integer=5)
-    public = ["/", "/login", "/signup", "/forgot-password", "/providers", "/contact", "/privacy", "/terms", "/offline.html"]
+    public = ["/", "/login", "/signup", "/forgot-password", "/providers", "/contact", "/help", "/privacy", "/terms", "/offline.html"]
     print("Staging: spider and passive scan (rate-limited, no active scan)", flush=True)
     spider(zap, target, context, args.spider_minutes, public)
 
