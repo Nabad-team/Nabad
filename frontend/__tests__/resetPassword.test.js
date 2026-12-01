@@ -17,10 +17,10 @@ describe("Reset password", () => {
 
   test("uses the same help text, field and checklist as signup", () => {
     render(<ResetPasswordPage />);
-    expect(screen.getByText("Use at least 12 characters. A short sentence works great.")).toBeInTheDocument();
+    expect(screen.getByText("Use at least 15 characters. A short sentence works great.")).toBeInTheDocument();
     for (const attribute of ["pattern", "minlength"]) expect(passwordInput()).not.toHaveAttribute(attribute);
     const checklist = within(screen.getByRole("list", { name: "Password requirements" }));
-    expect(checklist.getByText("At least 12 characters")).toBeInTheDocument();
+    expect(checklist.getByText("At least 15 characters")).toBeInTheDocument();
     expect(checklist.getByText("Not a commonly used password")).toBeInTheDocument();
     // The page doesn't know the account's name or email, so it doesn't pretend to check them.
     expect(checklist.queryByText(/your name/)).not.toBeInTheDocument();
@@ -31,8 +31,9 @@ describe("Reset password", () => {
   });
 
   test.each([
-    ["short", "Your password needs at least 12 characters. A short sentence works great."],
-    ["Password1234", "This password is too common and easy to guess. Please choose a different one."],
+    ["short", "Your password needs at least 15 characters. A short sentence works great."],
+    ["fourteen chars", "Your password needs at least 15 characters. A short sentence works great."],
+    ["PasswordPassword", "This password is too common and easy to guess. Please choose a different one."],
     ["😀".repeat(129), "Your password can be up to 128 characters. Please use a shorter one."],
   ])("explains %s on submit and does not send it", (password, message) => {
     render(<ResetPasswordPage />);

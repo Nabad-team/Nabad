@@ -19,28 +19,31 @@ async function captureStdout(fn) {
 const sha1 = (value) => crypto.createHash("sha1").update(value, "utf8").digest("hex").toUpperCase();
 const rangeResponse = (body, status = 200) => ({ ok: status === 200, status, text: async () => body });
 
-test("accepts 12 or more characters of any kind, with no forced character mixes", () => {
+test("accepts 15 or more characters of any kind, with no forced character mixes", () => {
   for (const password of ["correct horse battery", "all lowercase words", "ALLUPPERCASEWORDS", "123456789012345678", "my cat sleeps on the sofa", "🌙🌟🌙🌟 sunny sky ☀️"]) {
     assert.equal(code(password, person), null, password);
   }
 });
 
 test("counts characters after NFKC normalization, so Arabic and emoji count one per character", () => {
-  assert.equal(code("قطتي تحب الشمس"), null); // 14 Arabic characters and spaces
-  assert.equal(code("قطة تحب شمس"), "tooShort"); // 11
-  assert.equal(code("ب".repeat(12)), null);
-  assert.equal(code("😀".repeat(11)), "tooShort"); // 44 bytes but only 11 characters
-  assert.equal(code("😀".repeat(12)), null);
+  assert.equal(code("قطتي تحب الشمس"), "tooShort"); // 14 Arabic characters and spaces
+  assert.equal(code("قطتي تحب الشمسَ"), null); // 15: the same sentence with one more mark
+  assert.equal(code("ب".repeat(14)), "tooShort");
+  assert.equal(code("ب".repeat(15)), null);
+  assert.equal(code("😀".repeat(14)), "tooShort"); // 56 bytes but only 14 characters
+  assert.equal(code("😀".repeat(15)), null);
   // "ﷺ" is one code point that NFKC expands to 18, so it is counted as 18 characters.
   assert.equal(code("ﷺ"), null);
-  // A decomposed "é" (2 code points) is one character after normalization: 21 code points, 11 characters.
-  assert.equal(code("é".repeat(10) + "x"), "tooShort");
-  assert.equal(code("é".repeat(11) + "x"), null);
+  // A decomposed "é" (2 code points) is one character after normalization: 29 code points, 15 characters.
+  assert.equal(code("é".repeat(13) + "x"), "tooShort");
+  assert.equal(code("é".repeat(14) + "x"), null);
 });
 
-test("rejects passwords shorter than 12 characters, and missing passwords", () => {
-  for (const password of ["", "elevenchars", "Short1!Aa", undefined, null, 123456789012]) assert.equal(code(password), "tooShort", String(password));
-  assert.equal(code("twelve chars"), null);
+test("rejects passwords shorter than 15 characters (NIST SP 800-63B-4), and missing passwords", () => {
+  for (const password of ["", "elevenchars", "Short1!Aa", "twelve chars", "thirteen char", "fourteen chars", undefined, null, 123456789012345]) {
+    assert.equal(code(password), "tooShort", String(password));
+  }
+  assert.equal(code("fifteen letters"), null);
 });
 
 test("allows up to 128 characters in any script, counted after NFKC, and rejects longer", () => {
@@ -68,7 +71,7 @@ test("rejects a huge input by its size first, without normalizing it", () => {
 
 test("bundles at least 10,000 common passwords and blocks them ignoring case", () => {
   assert.ok(COMMON_PASSWORDS.size >= 10000, `only ${COMMON_PASSWORDS.size} entries`);
-  for (const password of ["password1234", "PASSWORD1234", "Password1234", "qwerty123456", "1q2w3e4r5t6y", "123456789012"]) {
+  for (const password of ["passwordpassword", "PASSWORDPASSWORD", "PasswordPassword", "1qaz2wsx3edc4rfv", "qwertyuiopasdfg", "111111111111111"]) {
     assert.equal(code(password), "common", password);
   }
 });
@@ -123,7 +126,7 @@ test("checkNewPassword rejects breached passwords with a clear message", async (
 test("checkNewPassword skips the network for passwords that already fail a rule, and when the check is off", async () => {
   let called = 0;
   const fetchImpl = async () => { called++; return rangeResponse(""); };
-  assert.equal((await checkNewPassword("password1234", person, { breachCheck: true, fetchImpl })).code, "common");
+  assert.equal((await checkNewPassword("passwordpassword", person, { breachCheck: true, fetchImpl })).code, "common");
   assert.equal(await checkNewPassword("a perfectly ordinary sentence", person, { breachCheck: false, fetchImpl }), null);
   assert.equal(called, 0);
 });

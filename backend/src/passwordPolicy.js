@@ -1,13 +1,17 @@
 // The one password check for every place a user picks a password: signup, reset-password and any future
-// change-password. Follows NIST SP 800-63B and the OWASP Authentication Cheat Sheet: a minimum length,
+// change-password. Follows NIST SP 800-63B-4 (July 2025) and the OWASP Authentication Cheat Sheet: a minimum length,
 // any characters allowed, no forced character mixes, and a blocklist of common, personal and breached passwords.
+// It runs only when a password is set or changed. Sign-in (routes/auth.js /login) never checks the length, so
+// accounts created under the old 12-character minimum keep signing in with their passwords.
 // The frontend mirrors these rules in frontend/lib/passwordPolicy.js; a frontend test checks they agree.
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const { logEvent } = require("./logger");
 
-const MIN_LENGTH = 12;
+// NIST SP 800-63B-4, section 3.1.1.2: at least 15 characters when the password is the only factor. Nabad's
+// two-factor sign-in is optional, so every password is held to that. (Raised from 12 on 1 December 2026.)
+const MIN_LENGTH = 15;
 // Up to 128 characters (NIST asks to allow at least 64), counted after NFKC like the minimum. Argon2id uses the
 // whole password, so nothing is cut short.
 const MAX_LENGTH = 128;
@@ -19,7 +23,7 @@ const MIN_PERSONAL_WORD = 3;
 const BREACH_TIMEOUT_MS = 2000;
 
 const PASSWORD_MESSAGES = {
-  tooShort: "Your password needs at least 12 characters. A short sentence works great.",
+  tooShort: "Your password needs at least 15 characters. A short sentence works great.",
   tooLong: "Your password can be up to 128 characters. Please use a shorter one.",
   common: "This password is too common and easy to guess. Please choose a different one.",
   hasName: "Your password can't include your name. Please choose a different one.",

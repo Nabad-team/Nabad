@@ -26,7 +26,7 @@ describe("Signup password", () => {
 
   test("shows the plain help text, with no mention of a maximum", () => {
     render(<SignupPage />);
-    expect(screen.getByText("Use at least 12 characters. A short sentence works great.")).toBeInTheDocument();
+    expect(screen.getByText("Use at least 15 characters. A short sentence works great.")).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(/bytes|UTF-8|maximum/i);
   });
 
@@ -43,8 +43,9 @@ describe("Signup password", () => {
 
   test.each([
     ["short", "Weak"],
-    ["password1234", "Weak"],
-    ["quiet garden", "Good"],
+    ["passwordpassword", "Weak"],
+    ["fourteen chars", "Weak"],
+    ["quiet garden walk", "Good"],
     ["my cat sleeps on the sofa", "Strong"],
   ])("rates %s as %s", (password, strength) => {
     render(<SignupPage />);
@@ -56,11 +57,13 @@ describe("Signup password", () => {
   test("updates the checklist as the user types", () => {
     render(<SignupPage />);
     fillIn({ password: "short" });
-    expect(checklistItem("At least 12 characters")).toHaveAttribute("data-met", "false");
-    expect(checklistItem("At least 12 characters")).toHaveTextContent("Not yet:");
-    type("password1234");
-    expect(checklistItem("At least 12 characters")).toHaveAttribute("data-met", "true");
-    expect(checklistItem("At least 12 characters")).toHaveTextContent("Done:");
+    expect(checklistItem("At least 15 characters")).toHaveAttribute("data-met", "false");
+    expect(checklistItem("At least 15 characters")).toHaveTextContent("Not yet:");
+    type("fourteen chars");
+    expect(checklistItem("At least 15 characters")).toHaveAttribute("data-met", "false");
+    type("passwordpassword");
+    expect(checklistItem("At least 15 characters")).toHaveAttribute("data-met", "true");
+    expect(checklistItem("At least 15 characters")).toHaveTextContent("Done:");
     expect(checklistItem("Not a commonly used password")).toHaveAttribute("data-met", "false");
     type("sam goes hiking often");
     expect(checklistItem("Not a commonly used password")).toHaveAttribute("data-met", "true");
@@ -70,8 +73,9 @@ describe("Signup password", () => {
   });
 
   test.each([
-    ["short", "Your password needs at least 12 characters. A short sentence works great."],
-    ["password1234", "This password is too common and easy to guess. Please choose a different one."],
+    ["short", "Your password needs at least 15 characters. A short sentence works great."],
+    ["fourteen chars", "Your password needs at least 15 characters. A short sentence works great."],
+    ["passwordpassword", "This password is too common and easy to guess. Please choose a different one."],
     ["sam goes hiking often", "Your password can't include your name. Please choose a different one."],
     ["my nabad heart app", "Your password can't include the word \"Nabad\". Please choose a different one."],
     ["a".repeat(129), "Your password can be up to 128 characters. Please use a shorter one."],
