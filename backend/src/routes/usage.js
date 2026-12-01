@@ -1,11 +1,15 @@
 // SCRUM-311: "As a developer, I want usage analytics (e.g. number of triage sessions run) so that the
 // team can track adoption." A team dashboard of anonymous daily totals (no personal or health data).
 //
-// GET /api/usage/summary?days=7|30|90 -> { timeZone, from, to, totals, daily, generatedAt }
+// GET /api/usage/summary?days=7|30|90 -> { timeZone, from, to, totals, daily, overall, generatedAt }
+// GET /api/usage/access -> 204 for a team member, the same 404 as the summary for anyone else. The web app uses it
+//   to show the "Team dashboard" link in the account menu; the team list itself never leaves the server.
 //
 // The counts come from what is already stored anonymously (SCRUM-192, usageAnalytics.js): completed symptom
 // checks, initial checks and follow-up rounds per UTC day. New accounts per day are counted from account
 // creation dates only: no id, name, email or anything else about an account leaves the database.
+// "overall" holds all-time totals, each one a single database count: accounts, accounts with two-factor sign-in on
+// (and their percentage), and care providers listed. Never urgency levels, symptoms or anything per user.
 //
 // Who can see it: signed-in team members whose verified email is listed in TEAM_DASHBOARD_EMAILS
 // (comma-separated). Unset means nobody. Everyone else gets the same 404 as a route that doesn't
@@ -16,6 +20,7 @@ const express = require("express");
 const rateLimit = require("../rateLimit");
 const { requireAuth } = require("../middleware/authMiddleware");
 const User = require("../models/User");
+const Provider = require("../models/Provider");
 const { usageSummary } = require("../usageAnalytics");
 const { logEvent } = require("../logger");
 
@@ -26,12 +31,15 @@ const NOT_FOUND = { error: "Route not found." };
 // Far above any real sign-up rate; keeps one request bounded however the data grows.
 const MAX_ACCOUNTS_COUNTED = 100000;
 
-const limiter = rateLimit({
+// The same limit for both routes, counted separately, so the menu's check never uses up the dashboard's requests.
+const dashboardLimiter = () => rateLimit({
   windowMs: 60 * 1000,
   max: 30,
   keyGenerator: (req) => req.userId,
   message: { error: "Too many dashboard requests. Please wait a minute and try again." },
 });
+const limiter = dashboardLimiter();
+const accessLimiter = dashboardLimiter();
 
 // The team's emails, lowercased. Read on every request, so a change to the setting needs no restart.
 function teamEmails(env = process.env) {
@@ -67,17 +75,34 @@ async function newAccountsByDay(from, to) {
   return counts;
 }
 
+// All-time totals, as counts computed by the database: no document, id, name or email is read here.
+// twoFactorPercent: to one decimal place, or null when there are no accounts yet.
+async function overallTotals() {
+  const [accounts, twoFactorAccounts, providersListed] = await Promise.all([
+    User.countDocuments({}).maxTimeMS(2000),
+    User.countDocuments({ twoFactorEnabled: true }).maxTimeMS(2000),
+    Provider.countDocuments({}).maxTimeMS(2000),
+  ]);
+  const twoFactorPercent = accounts ? Math.round((twoFactorAccounts / accounts) * 1000) / 10 : null;
+  return { accounts, twoFactorAccounts, twoFactorPercent, providersListed };
+}
+
 async function teamSummary(days, now = new Date()) {
   const summary = await usageSummary(days, now);
-  const accounts = await newAccountsByDay(summary.from, summary.to);
+  const [accounts, overall] = await Promise.all([newAccountsByDay(summary.from, summary.to), overallTotals()]);
   const daily = summary.daily.map((row) => ({ ...row, newAccounts: accounts.get(row.day) || 0 }));
   return {
     ...summary,
     totals: { ...summary.totals, newAccounts: daily.reduce((sum, row) => sum + row.newAccounts, 0) },
     daily,
+    overall,
     generatedAt: now.toISOString(),
   };
 }
+
+// No body: the answer is only "yes" (204) or the 404 everyone else gets. Not logged: it runs on every signed-in
+// page the team opens, and it shows nothing.
+router.get("/access", requireAuth, accessLimiter, requireTeamMember, (req, res) => res.status(204).end());
 
 router.get("/summary", requireAuth, limiter, requireTeamMember, async (req, res, next) => {
   const days = req.query.days === undefined ? 30 : Number(req.query.days);
@@ -95,3 +120,4 @@ router.get("/summary", requireAuth, limiter, requireTeamMember, async (req, res,
 module.exports = router;
 module.exports.teamEmails = teamEmails;
 module.exports.teamSummary = teamSummary;
+module.exports.overallTotals = overallTotals;

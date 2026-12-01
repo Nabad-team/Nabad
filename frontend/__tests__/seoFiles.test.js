@@ -4,7 +4,7 @@ const fs = require("fs");
 const path = require("path");
 
 const read = (file) => fs.readFileSync(path.join(__dirname, "../public", file), "utf8");
-const PUBLIC_PAGES = ["/", "/providers", "/privacy", "/terms", "/contact"];
+const PUBLIC_PAGES = ["/", "/providers", "/privacy", "/terms", "/contact", "/help"];
 const SITE_URL = "https://nabad-psi.vercel.app";
 
 const rules = (directive) =>

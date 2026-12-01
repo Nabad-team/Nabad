@@ -57,7 +57,7 @@ export default function PageLayout({ title, header, width: requestedWidth, varia
 // Our public status page on UptimeRobot (production's health check every 5 minutes); see docs/uptime.md.
 export const STATUS_PAGE_URL = "https://stats.uptimerobot.com/GFwdUOKlhv";
 
-// The bottom of every page: the legal, contact and status links, the medical disclaimer and who made Nabad.
+// The bottom of every page: the legal, help, contact and status links, the medical disclaimer and who made Nabad.
 export function SiteFooter({ width = "content", showEmergencyCall = true }) {
   const container = width === "wide" ? "container container--wide" : "container";
   return (
@@ -67,6 +67,7 @@ export function SiteFooter({ width = "content", showEmergencyCall = true }) {
           <ul className="site-footer__links">
             <li><a href="/privacy">Privacy</a></li>
             <li><a href="/terms">Terms of Use</a></li>
+            <li><a href="/help">Help</a></li>
             <li><a href="/contact">Contact</a></li>
             <li><a href={STATUS_PAGE_URL} target="_blank" rel="noopener noreferrer">Status</a></li>
           </ul>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import ProfileHeader from "../components/ProfileHeader";
-import PageLayout from "../components/ui/PageLayout";
+import PageLayout, { STATUS_PAGE_URL } from "../components/ui/PageLayout";
 import PageTitle from "../components/ui/PageTitle";
 import Card from "../components/ui/Card";
 import Alert from "../components/ui/Alert";
@@ -10,7 +10,8 @@ import { formatDateTime } from "../lib/dates";
 
 // SCRUM-311: "As a developer, I want usage analytics (e.g. number of triage sessions run) so that the team
 // can track adoption." Anonymous daily totals for the Nabad team: symptom checks, initial checks,
-// follow-up rounds and new accounts. No names, emails, symptoms or results: the API never sends any.
+// follow-up rounds and new accounts, plus all-time totals (accounts, two-factor sign-in, care providers listed).
+// No names, emails, symptoms, urgency levels or results: the API never sends any, only counts.
 // Only team members listed in TEAM_DASHBOARD_EMAILS (backend) can load it; everyone else sees "not available".
 
 export const RANGES = [7, 30, 90];
@@ -21,6 +22,14 @@ const METRICS = [
   { key: "newAccounts", label: "New accounts", help: "Accounts created on that day." },
 ];
 const number = new Intl.NumberFormat("en-GB");
+// "33.3" -> "33.3%"; null (no accounts yet) -> "no accounts yet".
+export const percentText = (value) => (value === null || value === undefined ? "no accounts yet" : `${number.format(value)}%`);
+// All-time totals: counts the database computes, the same whatever period is chosen.
+const OVERALL = [
+  { key: "accounts", label: "Accounts", help: () => "All accounts, verified or not." },
+  { key: "twoFactorAccounts", label: "Two-factor sign-in on", help: (overall) => `${percentText(overall.twoFactorPercent)} of all accounts. Google sign-in accounts use Google's own 2-step verification instead.` },
+  { key: "providersListed", label: "Care providers listed", help: () => "Hospitals, clinics, labs and imaging centres in Find care." },
+];
 // "2026-11-10" -> "10 Nov", in UTC like the counts.
 export const dayLabel = (day) => new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", { timeZone: "UTC", day: "numeric", month: "short" });
 
@@ -81,6 +90,12 @@ export default function TeamDashboardPage() {
         </Alert>
       ) : (
         <>
+          <p className="usage-status">
+            Is Nabad up?{" "}
+            <a href={STATUS_PAGE_URL} target="_blank" rel="noopener noreferrer">Service status</a>{" "}
+            (opens the public status page in a new tab)
+          </p>
+
           <fieldset className="usage-range">
             <legend>Period</legend>
             {RANGES.map((range) => (
@@ -110,6 +125,23 @@ export default function TeamDashboardPage() {
                   </li>
                 ))}
               </ul>
+
+              {summary.overall && (
+                <section aria-labelledby="usage-overall-title" className="usage-overall">
+                  <h2 id="usage-overall-title">All time</h2>
+                  <ul className="usage-totals" aria-label="All-time totals">
+                    {OVERALL.map((metric) => (
+                      <li key={metric.key}>
+                        <Card as="div" className="usage-total">
+                          <span className="usage-total__value">{number.format(summary.overall[metric.key])}</span>
+                          <span className="usage-total__label">{metric.label}</span>
+                          <span className="usage-total__help">{metric.help(summary.overall)}</span>
+                        </Card>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
 
               <div className="usage-charts">
                 <DailyChart id="sessions" title="Symptom checks started" daily={summary.daily} metric="sessionsStarted" />

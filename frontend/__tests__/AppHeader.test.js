@@ -2,7 +2,8 @@
 // keyboard behavior and the current-page highlight.
 import { act, render, screen, within, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import AppHeader from "../components/AppHeader";
+import AppHeader, { resetTeamAccessCache } from "../components/AppHeader";
+import { checkTeamAccess } from "../lib/usageApi";
 import { ActiveProfileProvider } from "../context/ActiveProfileContext";
 import * as fakeProfileApi from "../test-utils/fakeProfileApi";
 import { PAGE_FLOW_TIMEOUT } from "../test-utils/timeouts";
@@ -19,6 +20,8 @@ jest.mock("../components/SessionTimeout", () => ({
 }));
 const mockSignOut = jest.fn();
 jest.mock("../lib/session", () => ({ signOut: (...args) => mockSignOut(...args) }));
+// The team check (GET /api/usage/access). By default the API says no, as it does for everyone but the team.
+jest.mock("../lib/usageApi", () => ({ checkTeamAccess: jest.fn(() => Promise.resolve(false)) }));
 
 function renderHeader(path = "/dashboard") {
   window.history.pushState({}, "", path);
@@ -381,5 +384,64 @@ describe("the phone emergency button", () => {
     renderHeader("/providers");
     await act(async () => {});
     expect(screen.queryByRole("link", { name: "Call 140, Lebanese Red Cross emergency" })).toBeNull();
+  });
+});
+
+describe("Team dashboard link", () => {
+  const openAccountMenu = async (user) => {
+    await screen.findByRole("option", { name: "Demo User (you)" });
+    await user.click(screen.getByRole("button", { name: "Account menu" }));
+    return screen.getByRole("navigation", { name: "Account" });
+  };
+
+  beforeEach(() => {
+    localStorage.clear();
+    fakeProfileApi.resetFakeProfiles();
+    mockSignedIn = true;
+    resetTeamAccessCache();
+    checkTeamAccess.mockReset();
+  });
+  afterEach(() => {
+    resetTeamAccessCache();
+    checkTeamAccess.mockImplementation(() => Promise.resolve(false));
+  });
+
+  test("is hidden by default: the API answers 404 for anyone who is not on the team", async () => {
+    checkTeamAccess.mockResolvedValue(false);
+    const user = userEvent.setup({ delay: null });
+    renderHeader();
+    const menu = await openAccountMenu(user);
+    expect(checkTeamAccess).toHaveBeenCalledTimes(1);
+    expect(within(menu).queryByRole("link", { name: "Team dashboard" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Team dashboard" })).not.toBeInTheDocument();
+  });
+
+  test("stays hidden while the check is still running, and when it fails", async () => {
+    let finish;
+    checkTeamAccess.mockReturnValue(new Promise((resolve, reject) => { finish = reject; }));
+    const user = userEvent.setup({ delay: null });
+    renderHeader();
+    const menu = await openAccountMenu(user);
+    expect(within(menu).queryByRole("link", { name: "Team dashboard" })).not.toBeInTheDocument();
+    await act(async () => { finish(new Error("offline")); });
+    expect(within(menu).queryByRole("link", { name: "Team dashboard" })).not.toBeInTheDocument();
+  });
+
+  test("is shown at the end of the account menu when the API answers 204", async () => {
+    checkTeamAccess.mockResolvedValue(true);
+    const user = userEvent.setup({ delay: null });
+    renderHeader();
+    const menu = await openAccountMenu(user);
+    const link = await within(menu).findByRole("link", { name: "Team dashboard" });
+    expect(link).toHaveAttribute("href", "/team-dashboard");
+    expect(within(menu).getAllByRole("link").at(-1)).toBe(link);
+  });
+
+  test("is not checked for when signed out", async () => {
+    mockSignedIn = false;
+    renderHeader("/providers");
+    await act(async () => {});
+    expect(checkTeamAccess).not.toHaveBeenCalled();
+    expect(screen.queryByRole("link", { name: "Team dashboard" })).not.toBeInTheDocument();
   });
 });

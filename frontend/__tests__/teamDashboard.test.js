@@ -1,7 +1,8 @@
 // SCRUM-311: the team's usage dashboard. Anonymous daily totals, team members only.
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import TeamDashboardPage, { dayLabel } from "../pages/team-dashboard";
+import TeamDashboardPage, { dayLabel, percentText } from "../pages/team-dashboard";
+import { STATUS_PAGE_URL } from "../components/ui/PageLayout";
 import { getUsageSummary } from "../lib/usageApi";
 
 jest.mock("../lib/usageApi", () => ({ getUsageSummary: jest.fn() }));
@@ -15,7 +16,8 @@ const summary = (count) => {
   const daily = days(count, (i) => (i === count - 1 ? { assessments: 5, sessionsStarted: 3, followupAssessments: 2, newAccounts: 1 } : i === 0 ? { assessments: 1200, sessionsStarted: 1200 } : {}));
   const totals = { assessments: 0, sessionsStarted: 0, followupAssessments: 0, newAccounts: 0 };
   for (const row of daily) for (const key of Object.keys(totals)) totals[key] += row[key];
-  return { timeZone: "UTC", from: daily[0].day, to: daily.at(-1).day, totals, daily, generatedAt: "2026-11-10T09:30:00.000Z" };
+  const overall = { accounts: 1240, twoFactorAccounts: 413, twoFactorPercent: 33.3, providersListed: 87 };
+  return { timeZone: "UTC", from: daily[0].day, to: daily.at(-1).day, totals, daily, overall, generatedAt: "2026-11-10T09:30:00.000Z" };
 };
 
 beforeEach(() => {
@@ -84,4 +86,38 @@ test("other failures show the error and keep the period choice", async () => {
 test("day labels are in English and in UTC, like the counts", () => {
   expect(dayLabel("2026-11-10")).toBe("10 Nov");
   expect(dayLabel("2026-01-01")).toBe("1 Jan");
+});
+
+test("shows the all-time totals: accounts, two-factor sign-in as a count and a percentage, and care providers listed", async () => {
+  render(<TeamDashboardPage />);
+  const overall = await screen.findByRole("list", { name: "All-time totals" });
+  expect(screen.getByRole("heading", { level: 2, name: "All time" })).toBeInTheDocument();
+  expect(within(overall).getByText("Accounts").previousSibling).toHaveTextContent("1,240");
+  const twoFactor = within(overall).getByText("Two-factor sign-in on");
+  expect(twoFactor.previousSibling).toHaveTextContent("413");
+  expect(twoFactor.nextSibling).toHaveTextContent("33.3% of all accounts.");
+  expect(within(overall).getByText("Care providers listed").previousSibling).toHaveTextContent("87");
+});
+
+test("the percentage reads well with no accounts yet", () => {
+  expect(percentText(null)).toBe("no accounts yet");
+  expect(percentText(100)).toBe("100%");
+  expect(percentText(33.3)).toBe("33.3%");
+});
+
+test("links to the same public status page as the footer, in a new tab", async () => {
+  render(<TeamDashboardPage />);
+  await screen.findByRole("list", { name: "Totals for the period" });
+  const status = screen.getByRole("link", { name: "Service status" });
+  expect(status).toHaveAttribute("href", STATUS_PAGE_URL);
+  expect(status).toHaveAttribute("target", "_blank");
+  expect(status).toHaveAttribute("rel", "noopener noreferrer");
+});
+
+test("someone who is not on the team gets no status link and no totals", async () => {
+  getUsageSummary.mockRejectedValue(Object.assign(new Error("Route not found."), { status: 404 }));
+  render(<TeamDashboardPage />);
+  await screen.findByText("This page is for the Nabad team");
+  expect(screen.queryByRole("link", { name: "Service status" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("list", { name: "All-time totals" })).not.toBeInTheDocument();
 });

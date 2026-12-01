@@ -3,16 +3,17 @@
 // __tests__/passwordPolicy.test.js runs the backend list through both versions to keep them in step.
 import { LONG_COMMON_PASSWORDS } from "./commonPasswords";
 
-export const PASSWORD_MIN_LENGTH = 12;
+// NIST SP 800-63B-4 (July 2025): at least 15 characters. Checked only when a password is chosen (signup, reset).
+export const PASSWORD_MIN_LENGTH = 15;
 // Up to 128 characters (counted like the minimum), and a hard cap on the raw size, as in the backend.
 // Not mentioned in the help text; the message only shows if someone reaches it.
 export const PASSWORD_MAX_LENGTH = 128;
 const PASSWORD_MAX_BYTES = 1024;
 const MIN_PERSONAL_WORD = 3;
-export const PASSWORD_HELP = "Use at least 12 characters. A short sentence works great.";
+export const PASSWORD_HELP = `Use at least ${PASSWORD_MIN_LENGTH} characters. A short sentence works great.`;
 
 export const PASSWORD_MESSAGES = {
-  tooShort: "Your password needs at least 12 characters. A short sentence works great.",
+  tooShort: `Your password needs at least ${PASSWORD_MIN_LENGTH} characters. A short sentence works great.`,
   tooLong: "Your password can be up to 128 characters. Please use a shorter one.",
   common: "This password is too common and easy to guess. Please choose a different one.",
   hasName: "Your password can't include your name. Please choose a different one.",
@@ -59,7 +60,7 @@ export function findPasswordProblem(password, { name, email } = {}) {
 // The live checklist. The personal item is shown only when the page knows the name and email (signup).
 export function passwordChecklist(password, context) {
   const items = [
-    { id: "length", label: "At least 12 characters", met: characterCount(password) >= PASSWORD_MIN_LENGTH },
+    { id: "length", label: `At least ${PASSWORD_MIN_LENGTH} characters`, met: characterCount(password) >= PASSWORD_MIN_LENGTH },
     { id: "common", label: "Not a commonly used password", met: !isCommon(password) },
   ];
   // Only once the password is over the limit, so the list never talks about a maximum before it matters.
@@ -72,11 +73,11 @@ export function passwordChecklist(password, context) {
 
 export function passwordIsTooLong(password) { return isTooLong(password); }
 
-// Weak until every rule is met; after that, length is what makes a password stronger (NIST asks for 15 when
-// the password is the only sign-in step), so 15+ characters is Strong.
+// Weak until every rule is met (which already means 15 or more characters, NIST's minimum when the password is
+// the only sign-in step); after that, length is what makes a password stronger, so 20+ characters is Strong.
 export function getPasswordStrength(password, context) {
   if (!password) return null;
   if (findPasswordProblem(password, context)) return { label: "Weak", score: 1, color: "#b42318", detail: "It doesn't meet the rules yet." };
-  if (characterCount(password) < 15) return { label: "Good", score: 3, color: "#4d7c0f", detail: "A few more words make it even stronger." };
+  if (characterCount(password) < 20) return { label: "Good", score: 3, color: "#4d7c0f", detail: "A few more words make it even stronger." };
   return { label: "Strong", score: 5, color: "#067647", detail: "Great choice." };
 }
