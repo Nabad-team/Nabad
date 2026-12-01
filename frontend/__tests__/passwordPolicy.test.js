@@ -15,7 +15,7 @@ const code = (problem) => problem?.code ?? null;
 
 const contexts = [{}, { name: "Leen El Baba", email: "leen.elbaba25@example.test" }, { name: "ليلى", email: "layla@example.test" }, { name: "Jo", email: "jo@example.test" }];
 const samples = [
-  "", "short", "elevenchars", "twelve chars", "my cat sleeps on the sofa", "password1234", "PASSWORD1234", "Password1234!",
+  "", "short", "elevenchars", "twelve chars", "thirteen char", "fourteen chars", "fifteen letters", "passwordpassword", "PasswordPassword", "my cat sleeps on the sofa", "password1234", "PASSWORD1234", "Password1234!",
   "a".repeat(72), "a".repeat(73), "a".repeat(128), "a".repeat(129), "ب".repeat(128), "ب".repeat(129), "😀".repeat(11), "😀".repeat(12),
   "😀".repeat(128), "😀".repeat(129), "é".repeat(128), "ﷺ".repeat(7), "ﷺ".repeat(8), "a" + "́".repeat(600), "x".repeat(5000),
   "é".repeat(11) + "x", "ﷺ", "قطتي تحب الشمس", "ليلى تحب البحر كثيرا", "leen loves the sea", "elbaba25 is my code",
@@ -24,7 +24,9 @@ const samples = [
 
 test("the generated common-password list matches the backend's bundled list", () => {
   expect(LONG_COMMON_PASSWORDS).toEqual(longCommonPasswords(commonListText));
-  expect(LONG_COMMON_PASSWORDS).toContain("password1234");
+  expect(LONG_COMMON_PASSWORDS).toContain("passwordpassword");
+  // Shorter entries already fail the 15-character minimum, so the browser doesn't download them.
+  expect(LONG_COMMON_PASSWORDS.every((entry) => Array.from(entry).length >= 15)).toBe(true);
 });
 
 test("browser and server reach the same result for sample passwords", () => {
@@ -60,7 +62,7 @@ test("the too-long item appears in the checklist only once the password is over 
 });
 
 test("help text is plain and never mentions a maximum or technical terms", () => {
-  expect(PASSWORD_HELP).toBe("Use at least 12 characters. A short sentence works great.");
+  expect(PASSWORD_HELP).toBe("Use at least 15 characters. A short sentence works great.");
   for (const text of [PASSWORD_HELP, ...Object.values(PASSWORD_MESSAGES), ...passwordChecklist("x", {}).map((item) => item.label)]) {
     expect(text).not.toMatch(/byte|utf|bcrypt|unicode|maximum|72|uppercase|symbol/i);
   }
@@ -69,9 +71,13 @@ test("help text is plain and never mentions a maximum or technical terms", () =>
 test("strength is Weak until every rule passes, then grows with length", () => {
   expect(getPasswordStrength("")).toBeNull();
   expect(getPasswordStrength("Tr0ub4dor&3").label).toBe("Weak"); // mixed characters, but too short
-  expect(getPasswordStrength("password1234").label).toBe("Weak"); // long enough, but common
+  expect(getPasswordStrength("passwordpassword").label).toBe("Weak"); // long enough, but common
+  expect(getPasswordStrength("fourteen chars").label).toBe("Weak"); // one under the 15-character minimum
   expect(getPasswordStrength("a".repeat(129)).label).toBe("Weak"); // over 128 characters
-  expect(getPasswordStrength("quiet garden").label).toBe("Good");
+  expect(getPasswordStrength("quiet garden").label).toBe("Weak"); // 12 characters: Good under the old minimum
+  expect(getPasswordStrength("quiet garden walk").label).toBe("Good"); // 17
+  expect(getPasswordStrength("a quiet garden walk").label).toBe("Good"); // 19
+  expect(getPasswordStrength("a quiet garden walks").label).toBe("Strong"); // 20
   expect(getPasswordStrength("my cat sleeps on the sofa").label).toBe("Strong");
   expect(getPasswordStrength("leen loves the sea", { name: "Leen" }).label).toBe("Weak");
 });

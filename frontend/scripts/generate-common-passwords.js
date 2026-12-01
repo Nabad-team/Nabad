@@ -1,10 +1,10 @@
 // Writes lib/commonPasswords.js from the backend's bundled list (backend/data/common-passwords.txt).
-// Only entries of 12 or more characters are kept: anything shorter already fails the length rule, and this keeps
+// Only entries of 15 or more characters (the minimum length) are kept: anything shorter already fails the length rule, and this keeps
 // the browser download small. Run with: node frontend/scripts/generate-common-passwords.js
 const fs = require("fs");
 const path = require("path");
 
-const MIN_LENGTH = 12;
+const MIN_LENGTH = 15;
 const comparable = (value) => value.normalize("NFKC").toLowerCase();
 
 function longCommonPasswords(text) {

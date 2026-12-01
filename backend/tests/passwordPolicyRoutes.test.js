@@ -42,11 +42,12 @@ async function resetLink({ name = "Sam Rivers", email = "sam.rivers@example.test
 }
 const rejected = [
   ["too short", "short pass", "tooShort"],
+  ["14 characters, one under the minimum of 15", "fourteen chars", "tooShort"],
   ["Leen's old 'strong' rule-follower that is too short", "Short1!Aa", "tooShort"],
   ["longer than 128 characters", "a".repeat(129), "tooLong"],
   ["longer than 128 characters in Arabic", "ب".repeat(129), "tooLong"],
-  ["common", "password1234", "common"],
-  ["common in a different case", "PassWord1234", "common"],
+  ["common", "passwordpassword", "common"],
+  ["common in a different case", "PassWordPassWord", "common"],
   ["contains the name", "sam likes long walks", "hasName"],
   ["contains the email name", "sam.rivers loves tea", "hasEmail"],
   ["contains Nabad", "my nabad heart app", "hasSiteName"],
@@ -71,7 +72,7 @@ test("signup accepts long passphrases with spaces, Arabic, and emoji, and no for
 
 test("signup reports the password problem without revealing whether the email has an account", async () => {
   await User.create({ name: "Taken", email: "taken@example.test", passwordHash: await bcrypt.hash(goodPassword, 4) });
-  const result = await signup("password1234", "Pat Kim", "taken@example.test");
+  const result = await signup("passwordpassword", "Pat Kim", "taken@example.test");
   assert.deepEqual(result, { status: 400, body: { error: PASSWORD_MESSAGES.common } });
 });
 
@@ -111,6 +112,29 @@ test("reset-password checks the link before the password, so it says nothing abo
   await resetLink();
   for (const password of ["sam likes long walks", goodPassword]) {
     assert.deepEqual(await post("/auth/reset-password", { token: "f".repeat(64), password }), { status: 400, body: { error: "This reset link is invalid or expired. Request a new one." } });
+  }
+});
+
+test("signup takes exactly 15 characters and refuses 14 (NIST SP 800-63B-4)", async () => {
+  assert.deepEqual(await signup("fourteen chars", "Pat Kim", "pat.kim.14@example.test"), { status: 400, body: { error: PASSWORD_MESSAGES.tooShort } });
+  assert.equal(PASSWORD_MESSAGES.tooShort, "Your password needs at least 15 characters. A short sentence works great.");
+  const accepted = await signup("fifteen letters", "Pat Kim", "pat.kim.15@example.test");
+  assert.equal(accepted.status, 201);
+  assert.equal((await verifyPassword((await User.findOne({ email: "pat.kim.15@example.test" })).passwordHash, "fifteen letters")).ok, true);
+});
+
+test("sign-in never checks the length: accounts with 12, 13 or 14-character passwords from the old minimum still sign in", async () => {
+  const { hashPassword } = require("../src/passwordHashing");
+  // Argon2id hashes, as accounts created under the 12-character rule have them today (the demo account included).
+  for (const [i, oldPassword] of ["twelve chars", "thirteen char", "fourteen chars"].entries()) {
+    assert.equal(PASSWORD_MESSAGES.tooShort, (await signup(oldPassword, "Pat Kim", `new${i}@example.test`)).body.error, "new passwords this short are refused");
+    await User.create({ name: "Old User", email: `short${i}@example.test`, passwordHash: await hashPassword(oldPassword), emailVerified: true });
+    const login = await post("/auth/login", { email: `short${i}@example.test`, password: oldPassword });
+    assert.equal(login.status, 200, oldPassword);
+    assert.equal(login.body.user.email, `short${i}@example.test`);
+    // A wrong password of the same length is still just a wrong password, not a length message.
+    const wrong = await post("/auth/login", { email: `short${i}@example.test`, password: oldPassword.toUpperCase() });
+    assert.deepEqual(wrong, { status: 401, body: { error: "Invalid email or password." } });
   }
 });
 

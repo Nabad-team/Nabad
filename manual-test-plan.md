@@ -4,9 +4,9 @@ Run these checks in staging before each release. Record build/commit, browser an
 
 ## Signup and account access
 
-1. Sign up with a new valid email, a name, and a passphrase of at least 12 characters (for example "my cat sleeps on the sofa"; no mix of character types is needed). Paste it in and use Show password to check it. Confirm the checklist ticks off as you type, the account is created, and the user lands on onboarding.
+1. Sign up with a new valid email, a name, and a passphrase of at least 15 characters (for example "my cat sleeps on the sofa"; no mix of character types is needed). Paste it in and use Show password to check it. Confirm the checklist ticks off as you type, the account is created, and the user lands on onboarding.
 2. Complete each onboarding step, use Back, then finish. Confirm the dashboard appears. Repeat using Skip.
-3. Try invalid email, missing fields, an already registered email, and passwords that are: shorter than 12 characters, common ("password1234"), containing your name, your email name or "Nabad", known from a data leak (only with PWNED_PASSWORDS_CHECK on), and very long (37 Arabic letters). Confirm each shows its own plain message (never the browser's "match the requested format") and no account is created.
+3. Try invalid email, missing fields, an already registered email, and passwords that are: shorter than 15 characters (try exactly 14, such as "fourteen chars"), common ("passwordpassword"), containing your name, your email name or "Nabad", known from a data leak (only with PWNED_PASSWORDS_CHECK on), and very long (37 Arabic letters). Confirm each shows its own plain message (never the browser's "match the requested format") and no account is created.
 4. Log out or use a private browser and sign in with the correct password. Confirm access to the dashboard. Try a wrong password and an unknown email; confirm the same generic credential error.
 5. Submit five incorrect passwords for a test account. Confirm temporary lockout, then verify a correct password cannot bypass it until the lock expires.
 6. Confirm the auth cookie is HttpOnly, Secure in production, SameSite=Lax, and expires as configured. Confirm unauthenticated requests to protected API routes are rejected.
