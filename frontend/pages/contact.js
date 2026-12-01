@@ -14,6 +14,11 @@ export default function ContactPage() {
         <p>The team can&apos;t answer health questions. In an emergency, call 140.</p>
       </Alert>
 
+      <p>
+        Many questions, such as why you can&apos;t sign in or what is sent to the AI, are answered on the{" "}
+        <a href="/help">Help and FAQ</a> page.
+      </p>
+
       <h2>Email the team</h2>
       <p>
         <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>

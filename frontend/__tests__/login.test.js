@@ -37,6 +37,7 @@ describe("Login Page", () => {
   test("shows the forgot password link", () => {
     render(<LoginPage />);
     expect(screen.getByText("Forgot password?")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Can't sign in?" })).toHaveAttribute("href", "/help#cant-sign-in");
   });
 
   test("links to the sign up page for new users", () => {
